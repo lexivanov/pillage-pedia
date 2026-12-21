@@ -272,3 +272,8 @@ fieldset input{width:17px;height:17px;accent-color:#17524b;flex-shrink:0}
  .fileactions .button{flex:1}
  .skill{min-height:44px}
 }
+#rule-compendiumIntro :is(td,th):not(:first-child){white-space:nowrap}
+@media(max-width:600px){
+ #rule-compendiumIntro :is(td,th){padding:8px 5px;font-size:14px}
+ #rule-compendiumIntro td:first-child{overflow-wrap:normal}
+}

@@ -44,6 +44,10 @@ for(const r of Object.values(rules)){
  r.search=norm([r.title,...r.body.map(clean),faq[r.id]?.[1]].join(' '));
 }
 function src(n){
+ if(String(n).startsWith('c')){
+  const num=n.slice(1);
+  return `<a class="source" target="_blank" title="Открыть оригинал на английском" href="rules_source/Pillage_Compendium_Scenarios_V1_3_EN.pdf#page=${num}">Компендиум · стр. ${num}</a>`;
+ }
  const east=String(n).startsWith('e'),num=east?n.slice(1):n;
  return `<a class="source" target="_blank" title="Открыть страницу PDF" href="rules_source/Pillage_${east?'Vostok':'rus'}.pdf#page=${num}">${east?'Восток · ':''}стр. ${east?num:num-2}</a>`;
 }
@@ -60,7 +64,7 @@ function paragraphs(lines){
   if(line.startsWith('|')){
    const cell=table?'td':'th';
    if(!table)html+='<div class="table"><table>';
-   html+='<tr>'+line.slice(1).split('|').map(x=>`<${cell}>${esc(x)}</${cell}>`).join('')+'</tr>';
+   html+='<tr>'+line.slice(1).split(/\|(?![^\[\]|]*\])/).map(x=>`<${cell}>${inline(x)}</${cell}>`).join('')+'</tr>';
    table=true;continue;
   }
   if(table){html+='</table></div>';table=false}
@@ -164,6 +168,12 @@ document.addEventListener('keydown',e=>{
 });
 function route(){
  $('#toast').classList.remove('show');
+ const selected=current().match(/^build-(\d+)$/);
+ if(selected && scenarioBook[selected[1]]){
+  state??=storage.get('state',defaultState());
+  if(state.scenario!==+selected[1])switchDraft('scenario',+selected[1],false);
+  history.replaceState(null,'','#builder');
+ }
  const id=current(),isBuilder=id==='builder';
  if($('#modal').open)$('#modal').close();
  document.body.classList.toggle('building',isBuilder);

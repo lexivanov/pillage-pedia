@@ -7,7 +7,7 @@ function rosterText(s) {
     rosterHeader,
     'Фракция: ' + armyNames[s.f],
     'Сценарий: ' + scenarios[s.scenario],
-    'Сторона: ' + (s.scenario >= 2 ? roles[s.role] : '—'),
+    'Сторона: ' + (s.scenario >= 2 ? sidesFor(s)[s.role] : '—'),
     `Бюджет: ${s.budget} зм`,
     ''
   ];
@@ -16,6 +16,7 @@ function rosterText(s) {
     lines.push(`${r.qty} × ${name} | ${description(r) || '—'} | ${cost(r, a.handlers) * r.qty} зм`);
   }
   if (priests(s)) lines.push(priestLine);
+  for(const line of missionExtras(s,a))lines.push('По сценарию: '+line);
   lines.push('', `Итого: ${a.total} зм`, '');
   return lines.join('\r\n');
 }
@@ -40,16 +41,19 @@ function parseRoster(text) {
   const scenario = scenarios.indexOf(field('Сценарий'));
   requireField(scenario >= 0, 'Неизвестный сценарий.');
   const side = field('Сторона');
-  const role = scenario < 2 && side === '—' ? 0 : roles.indexOf(side);
+  const role = scenario < 2 && side === '—' ? 0 : sidesFor({scenario}).indexOf(side);
   requireField(role >= 0 && (scenario >= 2 || side === '—'), 'Неверная сторона сценария.');
   requireField(scenario !== 3 || f === ['sax','vik'][role], 'Фракция не соответствует стороне сценария.');
   const budget = Number(field('Бюджет').match(/^(\d+)\s*зм$/)?.[1]);
   requireField(Number.isSafeInteger(budget) && budget > 0, 'Проверьте бюджет ростера.');
   const s = {f, scenario, role, budget, rows: []};
+  requireField(factionOptions(s)[f], 'Эта фракция недоступна для выбранной стороны.');
 
   // Цены служат для чтения. После ручных правок рассчитываем их по базе правил.
   requireField(/^Итого:\s*\d+\s*зм$/.test(lines.pop()), 'Нет итоговой строки. Проверьте, что файл записан целиком.');
   if (priests(s) && lines.at(-1) === priestLine) lines.pop();
+  // Дополнительные фигуры и предметы пересчитываются по составу отряда.
+  if (scenarioBook[scenario]) while (lines.at(-1)?.startsWith('По сценарию: ')) lines.pop();
   for (const line of lines.slice(pos)) {
     const number = s.rows.length + 1;
     const check = (ok, reason) => requireField(ok, `Боец №${number}. ${reason}`);
@@ -63,7 +67,7 @@ function parseRoster(text) {
     check(origin && u && armyProfile(origin)[u], 'Нет такого профиля во фракции.');
     check(origin === f || (f === 'byz' && origin !== 'free' && !['chief','cart'].includes(u)), 'Недоступный наёмник.');
     const r = {f: origin, u, qty, gear: [], skills: []};
-    const price = prices(origin, u);
+    const price = listPrices(s, origin, u);
     const items = parts[1] === '—' ? [] : parts[1].split(',').map(x => x.trim());
     let knife = false;
     for (const item of items) {

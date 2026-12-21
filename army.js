@@ -67,8 +67,15 @@ function assess(s){
  const {f,rows}=s, handlers=dogs(rows);
  let n=0,cav=0,shooters=0,merc=0,chiefs=0,flags=0,horns=0,carts=0,total=0;
  const skills=new Set(),errors=[],warnings=[];
- for(const r of rows){
+ const m=mission(s), double=conanDouble(s);
+ for(const r of double?[...rows,double]:rows){
   const q=r.qty;
+  if(scenarioBook[s.scenario]){
+   const available=listPrices(s,r.f,r.u);
+   if(!scenarioAllows(s,r.u))errors.push('Этот профиль недоступен в сценарии.');
+   if(r.gear.some(k=>!(k in available)))errors.push('Снаряжение недоступно в этом сценарии.');
+   if(m.fields&&r.skills.length)errors.push('В ссоре на полях нет талантов.');
+  }
   total+=cost(r,handlers)*q;
   if(r.u==='cart'){carts+=q;continue}
   n+=q;
@@ -86,7 +93,7 @@ function assess(s){
   if(err)errors.push(err);
  }
  const maxChiefs=Math.max(1,Math.floor(n/20));
- const maxCav=aboard(s)?0:f==='mag'?n:Math.ceil(n/4);
+ const maxCav=noCavalry(s)?0:f==='mag'?n:Math.ceil(n/4);
  const maxShot=f==='mag'?n:Math.ceil(n/(f==='wal'?2:4));
  if(total>s.budget)errors.push(`Бюджет превышен на ${total-s.budget} зм.`);
  if(!chiefs)warnings.push('Добавьте вождя.');
@@ -94,6 +101,9 @@ function assess(s){
  if(cav>maxCav)warnings.push(aboard(s)?'На драккарах нет места для кавалерии.':`Всадников: ${cav} из ${maxCav}.`);
  if(aboard(s)&&n-cav<3)warnings.push('Для управления драккаром нужны хотя бы 3 пешие фигуры.');
  if(shooters>maxShot)warnings.push(`Пеших стрелков: ${shooters} из ${maxShot}.`);
+ if(convoyRaid(s)&&cav<3)warnings.push('В засаде на обоз нужны минимум 3 всадника.');
+ if(m.entourage&&rows.filter(r=>r.u==='warrior').reduce((num,r)=>num+r.qty,0)<2)warnings.push('У стола должны быть вождь и два воина.');
+ if(m.haul&&s.role&&n<6)warnings.push('Для волока драккара нужно 6 фигур.');
  if(merc>n/2)warnings.push('Наёмники могут составлять до 50% войска.');
  if(flags>1||horns>1||carts>1)errors.push('В армии допустимо по одному знамени, боевому рогу и повозке.');
  if(skills.has(1)&&!handlers)warnings.push('Для дрессировщика добавьте хозяина своры.');
@@ -105,7 +115,7 @@ function generate(s){
  const rows=[],f=s.f;
  const left=()=>s.budget-assess({...s,rows}).total;
  function add(u,gear=[],reserve=0){
-  const r=newUnit(f,u),p=prices(f,u);
+  const r=newUnit(f,u),p=listPrices(s,f,u);
   if(!p.base||gear.some(k=>!(k in p)))return false;
   r.gear.push(...gear);
   if(cost(r)>left()-reserve)return false;
@@ -114,15 +124,21 @@ function generate(s){
   if(a.cav>a.maxCav||a.shooters>a.maxShot){rows.pop();return false}
   return true;
  }
- if(!add('chief',[],aboard(s)?20:0))return null;
- const chief=rows[0],p=prices(f,'chief');
- for(const k of ['hand','shield','armour',...(f==='mag'&&!aboard(s)?['horse','composite']:[])]){
-  if(p[k]!=null&&p[k]<=left()-(aboard(s)?20:0))chief.gear.push(k);
+ if(!factionOptions(s)[f]||s.budget<minimumBudget(s))return null;
+ const chief=newUnit(f,'chief'),p=listPrices(s,f,'chief');
+ rows.push(chief);
+ for(let i=0;i<startingWarriors(s);i++)rows.push(newUnit(f,'warrior'));
+ if(convoyRaid(s))for(const r of rows.slice(0,3))r.gear.push('horse');
+ const upgrades=['hand','shield','armour'];
+ if(f==='mag')upgrades.push('horse','composite');
+ for(const k of upgrades){
+  if(p[k]==null||chief.gear.includes(k))continue;
+  chief.gear.push(k);
+  if(left()<0)chief.gear.pop();
  }
- if(aboard(s)){add('warrior');add('warrior')}
  const kit=[['spear','shield'],['hand','armour'],['bow'],['axe'],['horse','spear'],['composite'],['hand','shield'],['darts'],['spear'],['hand'],[]];
  if(f==='mag')kit.unshift(['horse','composite'],['horse','spear','shield'],['horse','hand']);
- const pool=Object.keys(armyProfile(f)).filter(u=>!['chief','warrior','cart'].includes(u));
+ const pool=Object.keys(armyProfile(f)).filter(u=>scenarioAllows(s,u)&&!['chief','warrior','cart'].includes(u));
  for(let i=0;left()>=10&&i<120;i++){
   if(i===3&&pool.some(u=>add(u)))continue;
   const roll=Math.floor(Math.random()*(f==='mag'?4:8));
@@ -132,7 +148,7 @@ function generate(s){
  if(left()>=10){const r=newUnit(f,'warrior');r.qty=Math.floor(left()/10);rows.push(r)}
  for(const r of rows){
   for(const k of ['armour','shield','horn','flag']){
-   const price=prices(f,r.u)[k];
+   const price=listPrices(s,f,r.u)[k];
    if(!price||price*r.qty>left()||r.gear.includes(k))continue;
    r.gear.push(k);
    if(!assess({...s,rows}).valid)r.gear.pop();

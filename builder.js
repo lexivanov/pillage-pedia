@@ -2,8 +2,9 @@ let state, origin, preview=false, undo;
 const unitIcons={chief:'crown',warrior:'helmet',berserk:'swords',healer:'heart',cart:'chest',huscarl:'shield',cat:'horse',bek:'bow'};
 const unitTips={chief:'3 здоровья · 2 атаки · до 2 талантов',warrior:'1 здоровье · 1 атака',berserk:'2 здоровья · отменяет защиту цели',huscarl:'Датский топор, меч и доспехи',cart:'Даёт второй бросок дротика',healer:'Отменяет ранение на 5+',cat:'Тяжёлый всадник · конь в ПБ',bek:'Меняет оружие во время схватки'};
 const options=(items,value)=>Object.entries(items).map(([k,v])=>`<option value="${k}" ${k==value?'selected':''}>${v}</option>`).join('');
-const roles=['Нападающий','Защитник'];
 function scenarioNote(s){
+ const m=mission(s);
+ if(m.hint)return `${m.turns} ходов · ${Array.isArray(m.hint)?m.hint[s.role]:m.hint}`;
  const defend=s.role===1;
  return ['Выберите любой бюджет в золотых монетах. Средняя партия — 500 зм.',
  'Одинаковый бюджет обеих армий. Побеждает сторона, нанёсшая больше потерь за 8 ходов.',
@@ -17,19 +18,13 @@ function saveDraft(){
  storage.set('state',state);
  storage.set(draftKey(state),state.rows);
 }
-function switchDraft(k,v){
+function switchDraft(k,v,render=true){
  const s=state;
  saveDraft();
- s[k]=v;
- if(k==='scenario'){
-  s.budget=[500,500,600,600,600,500][v];
-  if(v<2)s.role=0;
- }
- if(s.scenario===3)s.f=['sax','vik'][s.role];
- if(s.scenario===4&&k!=='f')s.f=['vik','bre'][s.role];
+ changeScenario(s,k,v);
  s.rows=storage.get(draftKey(s),[]);
  origin=s.f;undo=null;preview=false;
- renderBuilder();
+ if(render)renderBuilder();
 }
 function renderBuilder(){
  state??=storage.get('state',defaultState());
@@ -37,9 +32,9 @@ function renderBuilder(){
  origin??=s.f;
  saveDraft();
  $('#builder').innerHTML=`<div class="filters paper">
- <label>Сценарий<select id="scenario">${options(scenarios,s.scenario)}</select></label>
- ${s.scenario>=2?`<label>Сторона<select id="role">${options(roles,s.role)}</select></label>`:''}
- <label>Фракция<select id="faction" ${s.scenario===3?'disabled':''}>${options(armyNames,s.f)}</select></label>
+ <label>Сценарий<select id="scenario">${scenarioOptions(s)}</select></label>
+ ${s.scenario>=2?`<label>Сторона<select id="role">${options(sidesFor(s),s.role)}</select></label>`:''}
+ <label>Фракция<select id="faction" ${Object.keys(factionOptions(s)).length===1?'disabled':''}>${options(factionOptions(s),s.f)}</select></label>
  <label>Бюджет, зм<input id="budget" type="number" inputmode="numeric" min="1" step="1" value="${s.budget}"></label>
  <button class="button primary" id="generate">${icon('wand')}Автосборка</button></div>
  <div class="filebar between"><div class="hint">${icon('info')}<div>${scenarioNote(s)} <a href="#${s.scenario?'scenario'+s.scenario:'limits'}">Правила</a></div></div>
@@ -52,9 +47,9 @@ function renderBuilder(){
  <div class="columns"><div id="catalog"><div class="title"><h2>Выбор бойцов</h2><span class="line"></span></div>
  <div class="small">${traits[listKey(s.f)]} <a href="#${listKey(s.f)}">О фракции</a></div>
  ${s.f==='byz'?`<label>Откуда нанять<select id="origin">${options(Object.fromEntries(Object.entries(armyNames).filter(([k])=>k!=='free')),origin)}</select></label>`:''}
- ${Object.keys(units).filter(u=>armyProfile(origin)[u]&&(s.f===origin||!['chief','cart'].includes(u))).map(u=>{
-  const price=cost(newUnit(origin,u));
-  return `<button class="paper unit" data-unit="${u}"><span class="emblem">${icon(unitIcons[u])}</span><span><b>${units[u]}</b><small>${unitTips[u]}</small></span><strong>${price} зм</strong><span class="add">${icon('plus')}</span></button>`;
+ ${Object.keys(units).filter(u=>scenarioAllows(s,u)&&armyProfile(origin)[u]&&(s.f===origin||!['chief','cart'].includes(u))).map(u=>{
+  const price=cost(newUnit(origin,u))+(conanDefence(s)&&u==="chief"?prices(s.f,"warrior").base:0);
+  return `<button class="paper unit" data-unit="${u}"><span class="emblem">${icon(unitIcons[u])}</span><span><b>${units[u]}</b><small>${unitHint(s,u)}</small></span><strong>${price} зм</strong><span class="add">${icon('plus')}</span></button>`;
  }).join('')}
  <p class="small">Цены включают обязательное снаряжение. Выберите бойца, чтобы настроить экипировку.</p></div>
  <div id="preview" class="paper"></div></div>`;
@@ -76,7 +71,7 @@ function renderBuilder(){
  $('#budget').onchange=e=>{e.target.value=s.budget};
  $('#generate').onclick=()=>{
   const rows=generate(s);
-  if(!rows)return notify('Минимум для этой армии — '+(prices(s.f,'chief').base+(aboard(s)?20:0))+' зм');
+  if(!rows)return notify('Недостаточно золота для обязательного состава. Нужно хотя бы '+minimumBudget(s)+' зм.');
   replaceRows(rows);showPreview(true);notify('Отряд собран');
  };
  $('#catalog').onclick=e=>{const b=e.target.closest('[data-unit]');if(b)editUnit(newUnit(origin,b.dataset.unit))};
@@ -111,6 +106,7 @@ function renderPreview(){
  <div class="stats"><span>Бойцы <b>${a.n}</b></span><span>Стрелки <b>${a.shooters} / ${a.maxShot}</b></span><span>Конница <b>${a.cav} / ${a.maxCav}</b></span>${s.f==='byz'?`<span>Наёмники <b>${a.merc} / ${Math.floor(a.n/2)}</b></span>`:''}</div>
  ${lines?`<div class="validation ${a.valid?'':'danger'}">${icon(a.valid?'check':'info')}<div>${a.valid?'Состав соответствует ограничениям':[...a.errors,...a.warnings].join('<br>')}</div></div>`:`<div class="empty">${icon('shield')}<h3>Отряд пока пуст</h3>Начните с вождя или используйте автосборку.</div>`}
  ${priests(s)?'<div class="entry"><b>3 × Священник · 0 зм</b><div class="small">По сценарию · ББ, импровизированное оружие</div></div>':''}
+ ${missionExtras(s,a).map(line=>`<div class="entry small">${line}</div>`).join('')}
  ${lines}
  <div class="small footnote">Черновик сохраняется в этом браузере отдельно для каждой фракции, стороны и сценария.</div>`;
  showPreview(preview);
@@ -118,7 +114,7 @@ function renderPreview(){
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='clearList'){if(s.rows.length)replaceRows([]);return}
   if(b.id==='undo'){undo();undo=null;renderBuilder();return}
-  if(b.id==='copyList')return copyText([armyNames[s.f]+' · '+a.total+' / '+s.budget+' зм',scenarios[s.scenario]+(s.scenario>=2?' · '+roles[s.role]:''),...s.rows.map(r=>`${r.qty} × ${unitName(r)} — ${cost(r,a.handlers)*r.qty} зм. ${description(r)}`),priests(s)?'3 × Священник · 0 зм':'',...a.errors,...a.warnings].filter(Boolean).join('\n'));
+  if(b.id==='copyList')return copyText([armyNames[s.f]+' · '+a.total+' / '+s.budget+' зм',scenarios[s.scenario]+(s.scenario>=2?' · '+sidesFor(s)[s.role]:''),...s.rows.map(r=>`${r.qty} × ${unitName(r)} — ${cost(r,a.handlers)*r.qty} зм. ${description(r)}`),priests(s)?'3 × Священник · 0 зм':'',...missionExtras(s,a),...a.errors,...a.warnings].filter(Boolean).join('\n'));
   const [action,i]=Object.entries(b.dataset)[0],rows=structuredClone(s.rows);
   if(action==='edit')return editUnit(rows[i],+i);
   if(action==='remove')rows.splice(+i,1);
@@ -129,7 +125,7 @@ function renderPreview(){
  };
 }
 function editUnit(r,index=-1){
- const modal=$('#modal'),p=prices(r.f,r.u),required=mandatory[r.u]||[];
+ const modal=$('#modal'),p=listPrices(state,r.f,r.u),required=mandatory[r.u]||[];
  const gear=r.gear;
  const remaining=state.rows.filter((_,i)=>i!==index);
  const chosenSkills=remaining.flatMap(x=>x.skills);
@@ -153,17 +149,18 @@ function editUnit(r,index=-1){
  ${field('Оружие ближнего боя',meleeKeys,!multi)}
  ${field('Оружие дальнего боя',rangedKeys,true)}
  ${field('Особое снаряжение',['horse','flag','horn','dogs'])}
- ${r.u==='chief'?`<details><summary>Таланты вождя <span id="nSkills"></span></summary>
+ ${r.u==='chief'&&!mission(state).fields?`<details><summary>Таланты вождя <span id="nSkills"></span></summary>
  <div class="small skill-help">Наведите на талант или удерживайте его, чтобы увидеть эффект.</div>
  <div role="tooltip" id="skillTip" hidden><strong></strong><span></span></div>
  ${talentGroups(r.f).filter(g=>g.ids.length).map(g=>`<fieldset><legend>${g.title}</legend>${g.ids.map(i=>`<label class="skill"><input type="checkbox" aria-describedby="skillTip" data-skill="${i}" ${r.skills.includes(i)?'checked':''} ${chosenSkills.includes(i)?'disabled':''}>${talents[i].name}<small>${talents[i].cost} зм${i===1?' за свору':''}</small></label>`).join('')}</fieldset>`).join('')}<a href="#talents">Описание талантов</a></details>`:''}
  </div>
  <div class="dialogfoot"><div id="error" aria-live="polite"></div><div class="between"><label class="row">Кол-во <input id="qty" type="number" min="1" step="1" value="${r.qty}"></label><button id="apply" class="button primary"></button></div></div>`;
  function refresh(){
-  const rows=remaining.concat(r);
+  const rows=state.rows.slice(); rows[index<0?rows.length:index]=r;
   const a=assess({...state,rows});
   if($('#nSkills'))$('#nSkills').textContent='· '+r.skills.length+' / 2';
-  const warning=gear.includes('horse')&&hasRange(r)&&!gear.includes('darts')&&!gear.includes('composite')?'Стрелять можно только после спешивания.':'';
+  const double=conanDouble({...state,rows});
+  const warning=double&&r===rows.find(x=>x.u==='chief')?`В отряд также войдёт двойник за ${cost(double)} зм.`:gear.includes('horse')&&hasRange(r)&&!gear.includes('darts')&&!gear.includes('composite')?'Стрелять можно только после спешивания.':'';
   const err=!Number.isSafeInteger(r.qty)||r.qty<1?'Введите целое количество от 1.':r.skills.length>2?'Максимум два таланта.':aboard(state)&&gear.includes('horse')?'На борт нельзя взять коня.':a.errors[0];
   $('#error').textContent=err||warning||'';
   $('#apply').disabled=!!err;
@@ -188,6 +185,6 @@ function editUnit(r,index=-1){
   replaceRows(rows);modal.close();
   notify(index<0?'Боец добавлен':'Изменения сохранены');
  };
- if(r.u==='chief')bindTalentTips(modal);
+ if($('#skillTip'))bindTalentTips(modal);
  refresh();modal.showModal();
 }

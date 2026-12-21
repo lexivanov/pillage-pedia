@@ -3,10 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const scripts = ['data/pages','data/factions','army','data/rules','talent-tips','roster-file','builder']
+const scripts = ['data/pages','data/factions','army','data/rules','data/compendium','scenario','talent-tips','roster-file','builder']
   .map(file=>fs.readFileSync(path.join(__dirname,'..',file+'.js'),'utf8'));
-const {talents,talentEffects,armyNames,newUnit,defaultState,rosterText,parseRoster,generate,availableTalents,armyProfile,talentGroups,rules,sections} =
-  new Function(scripts.join('\n')+'\nreturn {talents,talentEffects,armyNames,newUnit,defaultState,rosterText,parseRoster,generate,availableTalents,armyProfile,talentGroups,rules,sections}')();
+const {talents,talentEffects,armyNames,newUnit,defaultState,rosterText,parseRoster,generate,availableTalents,armyProfile,talentGroups,rules,sections,compendium,scenarioBook,scenarios,factionOptions,changeScenario,assess,minimumBudget,listPrices,missionExtras} =
+  new Function(scripts.join('\n')+'\nreturn {talents,talentEffects,armyNames,newUnit,defaultState,rosterText,parseRoster,generate,availableTalents,armyProfile,talentGroups,rules,sections,compendium,scenarioBook,scenarios,factionOptions,changeScenario,assess,minimumBudget,listPrices,missionExtras}')();
 
 function roundtrip(s) {
   const text=rosterText(s);
@@ -63,4 +63,55 @@ test('Порядок и доступность талантов в книге и
     for(const i of common.ids) assert.ok(rules.commonTalents.body.includes(talents[i].body[0]));
     assert.equal(common.ids.includes(6),!['fra','nor'].includes(f));
   }
+});
+
+test('Компендиум — все карты, ссылки, стороны, фракции и перенос через TXT',()=>{
+  assert.equal(compendium.length,20);
+  assert.equal(scenarios.length,26);
+  for(const key of Object.keys(scenarioBook)){
+    const id=Number(key), entry=scenarioBook[id], card=rules['scenario'+id];
+    assert.equal(card.source,'c'+(id===25?42:(id-5)*2));
+    const map=card.body.find(t=>t.startsWith('@'));
+    assert.ok(fs.existsSync(path.join(__dirname,'../assets',map.slice(1))));
+    for(const target of card.links)assert.ok(rules[target],target);
+    const s=defaultState();
+    changeScenario(s,'scenario',id);
+    for(const role of [0,1]){
+      changeScenario(s,'role',role);
+      assert.ok(factionOptions(s)[s.f]);
+      assert.equal(s.budget,entry.budgets[role]);
+      for(const f of Object.keys(factionOptions(s))){
+        for(const budget of [s.budget,minimumBudget({...s,f})]){
+          const army={...s,f,budget};
+          army.rows=generate(army);
+          assert.ok(army.rows,entry.title+' / '+f+' / '+role+' / '+budget);
+          assert.ok(assess(army).valid);
+          roundtrip(army);
+        }
+      }
+    }
+  }
+});
+
+test('Запреты сценариев, пороги численности и цена двойника',()=>{
+  const s=defaultState();
+  changeScenario(s,'scenario',9);
+  assert.ok(!factionOptions(s).vik);
+  assert.ok(assess({...s,rows:generate(s)}).cav>=3);
+  changeScenario(s,'scenario',7);
+  changeScenario(s,'role',1);
+  assert.equal(s.budget,800);
+  assert.ok(!('horse' in listPrices(s,'mag','warrior')));
+  changeScenario(s,'scenario',18);
+  assert.equal(s.f,'free');
+  assert.ok(!('armour' in listPrices(s,s.f,'warrior')));
+  assert.throws(()=>parseRoster(rosterText({...s,rows:[{...newUnit('free','chief'),skills:[0]}]})));
+  changeScenario(s,'scenario',24);
+  assert.deepEqual(Object.keys(listPrices(s,s.f,'chief')).sort(),['base','knife','shield','spear']);
+  changeScenario(s,'scenario',25);
+  const army={...s,rows:[{...newUnit('bre','chief'),gear:['shield']}]};
+  assert.equal(assess(army).total,50);
+  assert.equal(assess(army).n,2);
+  assert.match(missionExtras(army,assess(army))[0],/Двойник/);
+  roundtrip(army);
 });
