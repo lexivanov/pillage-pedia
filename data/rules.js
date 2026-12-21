@@ -1,0 +1,124 @@
+// Страницы в pages.js соответствуют номерам листов PDF. В книге нумерация начинается с третьего листа.
+const sections = [], rules = {};
+function section(id, title, icon) {
+  sections.push({id, title, icon, items: []});
+}
+function rule(id, title, source, links, body, end = source) {
+  const group = sections.at(-1);
+  const item = {id, title, source, end, links: links.split(' '), body: body.filter(Boolean), group};
+  group.items.push(item);
+  rules[id] = item;
+  return item;
+}
+const from = (n, start = 0, end) => pages[n].slice(start, end);
+section('basics','Основы игры','book');
+rule('setup','Подготовка к игре',19,'supplies army turn',[
+ 'Перед началом партии выберите сценарий и договоритесь, сколько золота каждая сторона потратит на войско.',
+ '1|Выберите сценарий.|В разделе [scenariosIntro|«Сценарии»] описаны цели, состав армий и начальная расстановка. Можно придумать свой сценарий.',
+ '2|Наберите войска.|Выберите [types|фракцию] и соберите отряд в пределах бюджета. Стоимость бойцов и снаряжения указана в [army|правилах набора армии].',
+ '3|Расставьте фигуры.|Следуйте схеме развёртывания. Обычно первым выставляет войска игрок, выигравший [initiative|инициативу].',
+ '4|Начните сражение.|Разыграйте все пять фаз [turn|игрового хода] по порядку.',
+ '5|Определите победителя.|Когда выполнено условие завершения сценария, сравните результаты сторон. В [scenario1|генеральном сражении] побеждает тот, кто нанёс больше потерь.'
+]);
+rule('supplies','Игровые принадлежности',16,'figures dice battle',[...pages[16],...pages[17]],17);
+rule('figures','Фигуры и снаряжение',20,'armour types chief',[...from(20,0,10),...from(20,15)]);
+rule('health','Очки здоровья, атаки и потери',20,'hit morale chief',[...from(20,10,15),...from(21,0,5)],21);
+rule('distance','Измерение расстояний',21,'sight charge',from(21,6));
+rule('sight','Линия видимости и сектор обзора',22,'shoot charge buildings',from(22,1));
+rule('dice','Броски кубиков и перебросы',23,'hit initiative',from(23,1));
+rule('types','Типы войск и фракции',24,'army cavalry vik',from(24,1));
+section('round','Игровой ход','hour');
+rule('turn','Последовательность фаз',26,'initiative move shoot melee fire',from(26,1));
+rule('initiative','Фаза инициативы',27,'turn multi melee',pages[27]);
+rule('multi','Игра с несколькими сторонами',105,'initiative crowd',from(105,1));
+section('movement','Движение','boot');
+rule('move','Фаза движения',28,'armour terrain charge',[...from(28,0,4),...from(29,1)],29);
+rule('armour','Класс брони и дальность движения',28,'hit cavalry',from(28,5));
+rule('terrain','Местность и трудные участки',30,'obstacles weather',[...from(30,1),...pages[31]],31);
+rule('obstacles','Препятствия, узкие проходы и дороги',32,'terrain charge cavalry',[...from(32,1),...pages[33]],33);
+rule('charge','Рывок',34,'react sight melee',[...from(34,1,6),...from(34,7),...pages[35]],35);
+rule('react','Реакции на рывок',36,'charge shoot carry',[...from(36,1),...pages[37]],37);
+rule('climb','Прыжки, лазание и плавание',38,'obstacles ships',[...from(38,1),...pages[39]],39);
+section('ranged','Стрельба','bow');
+rule('shoot','Фаза стрельбы',44,'shootTable shootingMove sight',[...from(44,0,13),...from(44,16),...pages[45],...from(46,0,6)],46);
+rule('shootTable','Дальность и попадания при стрельбе',46,'hit shoot shootingMove',from(46,7));
+rule('shootingMove','Движение и стрельба',47,'shoot horseBow cart',from(47,1,11));
+rule('volley','Залповый огонь',47,'shoot horseBow',from(47,12));
+rule('shootSpecial','Стрельба в бою и с высоты',48,'shoot melee weapons',from(48,1));
+section('combat','Ближний бой','swords');
+rule('melee','Порядок ближнего боя',50,'meleeTable hit crowd',[...from(50,0,9),...from(51,1,14)],51);
+rule('meleeTable','Попадания в ближнем бою',51,'axe spear hit',from(51,14));
+rule('hit','Броски на попадание и защиту',42,'dice meleeTable shootTable',pages[42]);
+rule('weapons','Оружие ближнего боя',50,'axe spear shootSpecial',from(50,10));
+rule('axe','Датские топоры и поднятие щитов',52,'huscarl wall rus',from(52,1));
+rule('spear','Копья и поддержка',53,'wall byz',from(53,1));
+rule('slope','Оборона препятствий и бой на склоне',54,'obstacles push',from(54,1));
+rule('push','Отбрасывание противника',55,'crowd armour',from(55,1));
+rule('crowd','Бой с несколькими противниками',56,'charge spear push',[...from(56,1),...pages[57]],57);
+section('mounted','Кавалерия','horse');
+rule('cavalry','Движение и рывок кавалерии',58,'armour obstacles charge',pages[58]);
+rule('horseBow','Кавалерия и стрельба',59,'shoot mag byz',from(59,1));
+rule('horseFight','Ближний бой и спешивание',60,'spear axe cavalry',[...from(60,1),...pages[61]],61);
+section('flame','Огонь','fire');
+rule('fire','Фаза огня и поджог',62,'torch spread',pages[62]);
+rule('torch','Факелы',63,'fire cavalry',from(63,1));
+rule('spread','Распространение огня и урон',64,'fire buildings',[...from(64,1),...pages[65]],65);
+section('advanced','Особые правила','shield');
+rule('morale','Боевой дух',67,'chief flag berserk',pages[67]);
+rule('wall','Стена щитов',84,'spear axe rus',[...pages[84],...pages[85]],85);
+rule('ships','Корабли и морские сражения',86,'climb scenario4',[...pages[86],...pages[87]],87);
+rule('weather','Погода',88,'terrain shootTable types',pages[88]);
+section('loot','Грабёж и постройки','chest');
+rule('plunder','Добыча и её сбор',68,'searchLoot carry prisoners',pages[68]);
+rule('searchLoot','Поиск добычи',69,'plunder buildings',from(69,1));
+rule('carry','Перенос и передача добычи',70,'plunder react',from(70,1));
+rule('prisoners','Пленники и стоимость добычи',71,'carry scenario4',from(71,1));
+rule('buildings','Вход, выход и бой в постройке',72,'inside specialBuildings',[...pages[72],...pages[73]],73);
+rule('inside','Перемещение и стрельба в постройке',74,'buildings sight',from(74,1));
+rule('specialBuildings','Особые постройки',75,'buildings fire',[...pages[75],...pages[76]],76);
+section('characters','Особые персонажи','crown');
+rule('chief','Вождь',77,'talents army morale',pages[77]);
+rule('berserk','Берсерк',78,'morale vik rus',from(78,1));
+rule('huscarl','Хускарл',79,'axe sax',from(79,1,11));
+rule('healer','Лекарь',79,'health hit',from(79,12));
+rule('cart','Повозка снабжения',80,'shootingMove army',from(80,1));
+rule('bek','Бёк','e4','mag horseBow',from('e4',18));
+rule('cat','Катафракт','e6','byz horseFight',from('e6',14));
+section('gear','Особое снаряжение','flag');
+rule('flag','Знамя',81,'horn morale dice',from(81,0,10));
+rule('horn','Боевой рог',81,'flag move',from(81,11));
+rule('dogs','Боевые псы и хозяин своры',82,'talents spear cel',[...from(82,1),...pages[83]],83);
+section('recruit','Набор армии','users');
+rule('army','Формирование и стоимость армии',90,'limits talents types',[...from(90,1),...from(91,0,8),'[builder|Открыть ростербилдер]'],91);
+rule('limits','Ограничения при наборе',91,'chief cart wal mag',from(91,9));
+rule('talents','Таланты вождя',92,'chief dogs wall',from(92,0,4));
+rule('talents1','Таланты от «Физической подготовки» до «Короля засад»',92,'talents dogs',from(92,4));
+rule('talents2','Стрельба, уклонение и реликвия',93,'talents shoot',pages[93]);
+rule('talents3','Щиты, кони, огонь и другие таланты',94,'talents wall fire',pages[94]);
+section('armies','Фракции','helmet');
+const traits = {
+ vik:'Викинги (скандинавы) игнорируют все штрафы к боевому духу. Их боевой дух можно сломить только при выпадении 1.',
+ sax:'Англосаксы игнорируют туман, кроме снижения дальности стрельбы из луков.',
+ nor:'Нормандцы игнорируют эффекты проливного дождя.',
+ cel:'Ирландцы, скотты и пикты игнорируют сильный ветер и не могут формировать стену щитов. Только пиктам доступен арбалет.',
+ fra:'Франки Каролингов могут нанимать конных воинов, арбалетчиков и повозку снабжения.',
+ bre:'Бретонцы игнорируют сильный ветер и проливной дождь, но не могут формировать стену щитов.',
+ wal:'Валлийцы игнорируют проливной дождь и сильный ветер. Доля пеших стрелков повышена до 50%.',
+ free:'Универсальные цены применяют по соглашению игроков, если они играют без системы фракций. Это отдельный способ собрать войско.',
+ rus:'Русь и варяги невосприимчивы к эффектам снега.',
+ mag:'Мадьяры заменяют ручное оружие саблями, а обычный лук — составным.',
+ byz:'Византийцы могут набирать до половины армии из других фракций. Их вождь всегда византиец.'
+};
+for(const [id,f] of Object.entries(factions)){
+ const east=f.page<10, src=east?'e'+(f.page-1):f.page;
+ const text=east?[...pages[src],...pages['t'+(f.page-1)]]:[];
+ rule(id,f.name,src,'limits talents weather',[traits[id],...text,'[builder|Перейти к сборке отряда]'],east?'e'+f.page:src);
+}
+section('games','Сценарии','map');
+rule('scenariosIntro','Как устроен сценарий',107,'battle army setup',from(107,1));
+rule('battle','Бюджет, размер поля и развёртывание',106,'army initiative',pages[106]);
+const scenarios=['Свободная игра','Генеральное сражение','Грабёж!','Резня в день святого Брайса','Высадка','Паломничество'];
+for(let i=1;i<=5;i++){
+ const n=106+i*2;
+ rule('scenario'+i,i+'. '+scenarios[i],n,['','battle morale','plunder fire','fire buildings','ships prisoners','plunder terrain'][i],[...pages[n],...pages[n+1]],n+1);
+}

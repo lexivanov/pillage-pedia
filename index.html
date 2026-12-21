@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102b29">
+<title>Pillagepedia — Правила игры</title>
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="data/pages.js"></script>
+<script defer src="data/factions.js"></script>
+<script defer src="data/rules.js"></script>
+<script defer src="data/faq.js"></script>
+<script defer src="icons.js"></script>
+<script defer src="army.js"></script>
+<script defer src="builder.js"></script>
+<script defer src="main.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <a href="#basics" class="logo"><img src="assets/mark.svg" alt="">Pillagepedia</a>
+    <nav aria-label="Основная навигация">
+      <a href="#basics" id="rulesTab"><i data-icon="book"></i>Правила</a>
+      <a href="#builder" id="builderTab"><i data-icon="swords"></i>Ростербилдер</a>
+    </nav>
+    <div class="tools"><a href="#saved" id="saved" aria-label="Закладки"><i data-icon="bookmark"></i><span>Закладки</span></a>
+    <button id="theme" aria-label="Сменить тему" title="Сменить тему"></button></div>
+  </div>
+</header>
+<div class="hero">
+  <div class="wrap">
+    <h1>Правила игры</h1>
+    <div id="intro">Основная книга, дополнение «Восток» и FAQ 2026</div>
+    <div id="searchbox"><i data-icon="search"></i>
+      <input id="query" aria-label="Поиск по правилам" placeholder="Поиск по правилам..." autocomplete="off">
+      <button id="reset" aria-label="Очистить поиск" hidden><i data-icon="x"></i></button><kbd>/</kbd>
+    </div>
+  </div>
+</div>
+<main class="wrap">
+  <div id="reader">
+    <aside>
+      <button id="menu" aria-expanded="false"><i data-icon="list"></i>Содержание<span class="line"></span><i data-icon="down"></i></button>
+      <div id="contents"></div>
+    </aside>
+    <section id="articles" aria-label="Правила игры"></section>
+  </div>
+  <section id="builder" hidden></section>
+</main>
+<footer><div class="wrap">
+<div><strong>Pillagepedia</strong> · Неофициальный справочник для личной игры<br>© Pillage 2025 · Гийом Руссело, Triskell Interactive · Перевод Александра Лосева</div>
+<div><a href="rules_source/Pillage_rus.pdf" target="_blank">Книга правил</a><a href="rules_source/Pillage_Vostok.pdf" target="_blank">Восток</a><a href="rules_source/Pillage_FAQ_rus.pdf" target="_blank">FAQ 1.2</a></div>
+</div></footer>
+<div id="toast" role="status"></div>
+<dialog id="modal"></dialog>
+</body>
+</html>
