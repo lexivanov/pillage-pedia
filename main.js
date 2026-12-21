@@ -103,9 +103,9 @@ function card(r,open,terms,faqMode){
 const current=()=>location.hash.slice(1)||'basics';
 function groupFor(id){return rules[id]?.group||sections.find(g=>g.id===id)||sections[0]}
 function renderReader(){
- const id=current(),g=groupFor(id),saved=id==='saved',faqMode=id==='faq';
+ const id=current(),g=groupFor(id),saved=id==='saved';
  const terms=norm(input.value.trim()).split(/\s+/).filter(Boolean);
- const search=terms.length>0;
+ const search=terms.length>0,faqMode=!search&&id==='faq';
  $('#reset').hidden=!search;$('kbd').hidden=search;
  let list=search?Object.values(rules).filter(r=>terms.every(t=>r.search.includes(t))):
   saved?[...bookmarks].map(id=>rules[id]).filter(Boolean):faqMode?Object.keys(faq).map(id=>rules[id]):g.items;
@@ -162,6 +162,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&document.activeElement===input)$('#reset').click();
 });
 function route(){
+ $('#toast').classList.remove('show');
  const id=current(),isBuilder=id==='builder';
  if($('#modal').open)$('#modal').close();
  document.body.classList.toggle('building',isBuilder);

@@ -10,7 +10,7 @@ function scenarioNote(s){
  defend?'Разместите четверть фигур в пределах 6″ от центра деревни.':'Захватите не менее 10 единиц добычи за 10 ходов.',
  defend?'Даны защищают церковь 8 ходов. Проверок боевого духа нет.':'Англосаксы должны поджечь церковь за 8 ходов. В начале выставьте половину армии.',
  defend?'Бретонцы защищают монастырь. Фракцию можно заменить.':'Доставьте 5 единиц добычи на драккары. На борту только пешие, минимум трое на корабль. Фракцию можно заменить.',
- defend?'Три священника с реликвией добавлены сверх бюджета.':'До половины фигур можно спрятать в засаде в лесу.'][s.scenario];
+ defend?'Три священника добавлены сверх бюджета. У одного из них реликвия.':'До половины фигур можно спрятать в засаде в лесу.'][s.scenario];
 }
 const draftKey=s=>'rows.'+s.f+'.'+s.scenario+'.'+s.role;
 function saveDraft(){
@@ -128,8 +128,7 @@ function editUnit(r,index=-1){
   <small>${p[k]||0} зм</small></label>`).join('')}</fieldset>`;
  }
  const multi=specialBow(r);
- const info={warrior:'weapons',...Object.fromEntries(Object.keys(units).slice(2).map(k=>[k,k]))};
- const ref=rules[r.u]?r.u:info[r.u];
+ const ref=r.u==='warrior'?'weapons':r.u;
  modal.innerHTML=`<div class="dialogtitle between"><h3>${unitName(r)}</h3>${btn('x','Закрыть','id="close"')}</div>
  <div class="config"><div class="small">Базовая стоимость · ${p.base} зм　<a href="#${ref}">Правила</a></div>
  ${required.length?`<p class="notice">Обязательно · ${required.map(k=>gearName(r.f,k)+' (+'+p[k]+')').join(', ')}</p>`:''}
