@@ -21,7 +21,8 @@ async function copyText(t){
 }
 const btn=(image,title,attrs='')=>`<button type="button" class="square" title="${title}" aria-label="${title}" ${attrs}>${icon(image)}</button>`;
 document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon));
-let bookmarks=new Set(storage.get('saved',[]));
+const ruleAlias=id=>['talents1','talents2','talents3'].includes(id)?'talents':id;
+let bookmarks=new Set(storage.get('saved',[]).map(ruleAlias));
 let dark=storage.get('dark',false);
 function setTheme(){
  document.documentElement.classList.toggle('dark',dark);
@@ -100,7 +101,7 @@ function card(r,open,terms,faqMode){
  <div class="actions">${btn('link','Копировать ссылку',`data-copy="${id}"`)}${btn('bookmark','Закладка',`data-save="${id}" aria-pressed="${bookmarks.has(id)}"`)}${btn('down','Показать или скрыть правило',`data-open="${id}" aria-expanded="${open}"`)}</div></div>
  ${snippet}<div class="body">${update}${faqMode?`<a href="#${id}">К правилу «${title}» →</a>`:paragraphs(body)+`<div class="related">${icon('link')}${links.map(related).join('')}</div>`}</div></article>`;
 }
-const current=()=>location.hash.slice(1)||'basics';
+const current=()=>ruleAlias(location.hash.slice(1))||'basics';
 function groupFor(id){return rules[id]?.group||sections.find(g=>g.id===id)||sections[0]}
 function renderReader(){
  const id=current(),g=groupFor(id),saved=id==='saved';

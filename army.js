@@ -15,9 +15,13 @@ function prices(f,u){
 }
 const talents=[];
 for(const page of [92,93,94,'t2','t4','t6']){
+ let talent;
  for(const s of pages[page]){
   const m=s.match(/^#+(.+?) – (\d+) зм.*? – (.+)$/);
-  if(m) talents.push({name:m[1],cost:+m[2],scope:m[3],page});
+  if(m){
+   talent={name:m[1],cost:+m[2],scope:m[3],page,body:[s]};
+   talents.push(talent);
+  }else if(talent && s) talent.body.push(s);
  }
 }
 function availableTalents(f){
@@ -25,6 +29,15 @@ function availableTalents(f){
  const permitted={cel:[1,8],bre:[8,10],wal:[9],vik:[13],sax:[15,17,19],nor:[15,17,20],fra:[17],rus:[22],mag:[23],byz:[24]};
  return talents.map((_,i)=>i).filter(i=>[0,2,3,4,5,7,11,12,14,16,18,21].includes(i)||
   (i===6&&!['nor','fra'].includes(f))||permitted[key]?.includes(i));
+}
+// Порядок отображения не меняет индексы талантов в сохранённых отрядах.
+function talentGroups(f){
+ const ids=availableTalents(f);
+ const common=i=>talents[i].scope.startsWith('Все фракции');
+ return [
+  {title:'Фракционные таланты',ids:ids.filter(i=>!common(i))},
+  {title:'Общие таланты',ids:ids.filter(common)}
+ ];
 }
 const defaultState=()=>({f:'vik',budget:500,scenario:0,role:0,rows:[]});
 const newUnit=(f,u)=>({f,u,gear:[...(mandatory[u]||[])],skills:[],qty:1});

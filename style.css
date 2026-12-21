@@ -258,3 +258,17 @@ fieldset input{width:17px;height:17px;accent-color:#17524b;flex-shrink:0}
  .filters .button .icon{display:none}
  .unit{padding:13px}
 }
+.filebar{margin:14px 0 23px;gap:18px}
+.filebar .hint{padding:0}
+.fileactions .button{white-space:nowrap;background:var(--paper);color:var(--teal);border:1px solid var(--line);min-height:38px;padding:7px 13px;font-size:14px}
+.fileactions .button:hover,.skill:hover{background:var(--wash)}
+.fileactions .icon{width:17px;height:17px}
+.skill-help{font-size:13px}
+.skill{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:6px;min-height:38px;padding-inline:5px}
+#skillTip{position:fixed;z-index:3;width:min(355px,calc(100vw - 20px));font-size:14px;line-height:1.45;padding:13px 16px;border-radius:9px;color:#fffdf3;background:#143630;box-shadow:0 4px 18px #0003;border:1px solid #af945d;pointer-events:none}
+#skillTip strong{display:block;color:var(--gold);font-size:15px;margin-bottom:4px}
+@media(max-width:760px){
+ .filebar{display:grid;gap:12px;margin:12px 0}
+ .fileactions .button{flex:1}
+ .skill{min-height:44px}
+}

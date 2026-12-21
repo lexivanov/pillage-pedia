@@ -91,10 +91,22 @@ rule('dogs','Боевые псы и хозяин своры',82,'talents spear c
 section('recruit','Набор армии','users');
 rule('army','Формирование и стоимость армии',90,'limits talents types',[...from(90,1),...from(91,0,8),'[builder|Открыть ростербилдер]'],91);
 rule('limits','Ограничения при наборе',91,'chief cart wal mag',from(91,9));
-rule('talents','Таланты вождя',92,'chief dogs wall',from(92,0,4));
-rule('talents1','Таланты от «Физической подготовки» до «Короля засад»',92,'talents dogs',from(92,4));
-rule('talents2','Стрельба, уклонение и реликвия',93,'talents shoot',pages[93]);
-rule('talents3','Щиты, кони, огонь и другие таланты',94,'talents wall fire',pages[94]);
+section('leaderSkills','Таланты вождя','crown');
+const talentFactions=Object.keys(factions).filter(f=>f!=='free');
+const factionSkillId=f=>'talents-'+f;
+rule('talents','Выбор талантов',92,'chief army',[
+ ...from(92,0,2),
+ '#Фракционные таланты',
+ talentFactions.map(f=>`[${factionSkillId(f)}|${factions[f].name}]`).join(' · '),
+ '[commonTalents|Общие таланты]'
+]);
+for(const f of talentFactions){
+ const ids=talentGroups(f)[0].ids;
+ const source=talents[ids[0]].page;
+ rule(factionSkillId(f),factions[f].name,typeof source==='number'?source:source.replace('t','e'),
+  f+' commonTalents chief',ids.flatMap(i=>talents[i].body));
+}
+rule('commonTalents','Общие таланты',92,'talents chief',talentGroups('free')[1].ids.flatMap(i=>talents[i].body),94);
 section('armies','Фракции','helmet');
 const traits = {
  vik:'Викинги (скандинавы) игнорируют все штрафы к боевому духу. Их боевой дух можно сломить только при выпадении 1.',
@@ -112,7 +124,7 @@ const traits = {
 for(const [id,f] of Object.entries(factions)){
  const east=f.page<10, src=east?'e'+(f.page-1):f.page;
  const text=east?[...pages[src],...pages['t'+(f.page-1)]]:[];
- rule(id,f.name,src,'limits talents weather',[traits[id],...text,'[builder|Перейти к сборке отряда]'],east?'e'+f.page:src);
+ rule(id,f.name,src,'limits '+(id==='free'?'commonTalents':factionSkillId(id))+' weather',[traits[id],...text,'[builder|Перейти к сборке отряда]'],east?'e'+f.page:src);
 }
 section('games','Сценарии','map');
 rule('scenariosIntro','Как устроен сценарий',107,'battle army setup',from(107,1));

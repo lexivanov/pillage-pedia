@@ -42,7 +42,12 @@ function renderBuilder(){
  <label>Фракция<select id="faction" ${s.scenario===3?'disabled':''}>${options(armyNames,s.f)}</select></label>
  <label>Бюджет, зм<input id="budget" type="number" inputmode="numeric" min="1" step="1" value="${s.budget}"></label>
  <button class="button primary" id="generate">${icon('wand')}Автосборка</button></div>
- <div class="hint">${icon('info')}<div>${scenarioNote(s)} <a href="#${s.scenario?'scenario'+s.scenario:'limits'}">Правила</a></div></div>
+ <div class="filebar between"><div class="hint">${icon('info')}<div>${scenarioNote(s)} <a href="#${s.scenario?'scenario'+s.scenario:'limits'}">Правила</a></div></div>
+ <div class="fileactions row">
+   <button class="button" id="importRoster">${icon('upload')}Импорт .txt</button>
+   <button class="button" id="exportRoster">${icon('download')}Экспорт .txt</button>
+   <input id="rosterFile" type="file" accept=".txt,text/plain" hidden>
+ </div></div>
  <div class="shifter"><button id="choose">Набор бойцов</button><button id="view"></button></div>
  <div class="columns"><div id="catalog"><div class="title"><h2>Выбор бойцов</h2><span class="line"></span></div>
  <div class="small">${traits[listKey(s.f)]} <a href="#${listKey(s.f)}">О фракции</a></div>
@@ -53,6 +58,13 @@ function renderBuilder(){
  }).join('')}
  <p class="small">Цены включают обязательное снаряжение. Выберите бойца, чтобы настроить экипировку.</p></div>
  <div id="preview" class="paper"></div></div>`;
+ $('#importRoster').onclick=()=>$('#rosterFile').click();
+ $('#exportRoster').onclick=()=>downloadRoster(s);
+ $('#rosterFile').onchange=e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  importRoster(file);
+ };
  $('#scenario').onchange=e=>switchDraft('scenario',+e.target.value);
  if($('#role'))$('#role').onchange=e=>switchDraft('role',+e.target.value);
  $('#faction').onchange=e=>switchDraft('f',e.target.value);
@@ -80,7 +92,9 @@ function showPreview(v){
  if(matchMedia('(max-width: 760px)').matches&&$('.shifter').getBoundingClientRect().top<=12)$('.columns').scrollIntoView();
 }
 function replaceRows(rows){
- undo=state.rows;state.rows=rows;saveDraft();renderPreview();
+ const previous=state.rows;
+ undo=()=>{state.rows=previous};
+ state.rows=rows;saveDraft();renderPreview();
 }
 function unitName(r){return units[r.u]+(r.f===state.f?'':' · '+armyNames[r.f])}
 function renderPreview(){
@@ -103,7 +117,7 @@ function renderPreview(){
  $('#preview').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='clearList'){if(s.rows.length)replaceRows([]);return}
-  if(b.id==='undo'){s.rows=undo;undo=null;saveDraft();renderPreview();return}
+  if(b.id==='undo'){undo();undo=null;renderBuilder();return}
   if(b.id==='copyList')return copyText([armyNames[s.f]+' · '+a.total+' / '+s.budget+' зм',scenarios[s.scenario]+(s.scenario>=2?' · '+roles[s.role]:''),...s.rows.map(r=>`${r.qty} × ${unitName(r)} — ${cost(r,a.handlers)*r.qty} зм. ${description(r)}`),priests(s)?'3 × Священник · 0 зм':'',...a.errors,...a.warnings].filter(Boolean).join('\n'));
   const [action,i]=Object.entries(b.dataset)[0],rows=structuredClone(s.rows);
   if(action==='edit')return editUnit(rows[i],+i);
@@ -140,7 +154,9 @@ function editUnit(r,index=-1){
  ${field('Оружие дальнего боя',rangedKeys,true)}
  ${field('Особое снаряжение',['horse','flag','horn','dogs'])}
  ${r.u==='chief'?`<details><summary>Таланты вождя <span id="nSkills"></span></summary>
- <fieldset>${availableTalents(r.f).map(i=>`<label><input type="checkbox" data-skill="${i}" ${r.skills.includes(i)?'checked':''} ${chosenSkills.includes(i)?'disabled':''}>${talents[i].name}<small>${talents[i].cost} зм${i===1?' за свору':''}</small></label>`).join('')}</fieldset><a href="#talents">Описание талантов</a></details>`:''}
+ <div class="small skill-help">Наведите на талант или удерживайте его, чтобы увидеть эффект.</div>
+ <div role="tooltip" id="skillTip" hidden><strong></strong><span></span></div>
+ ${talentGroups(r.f).filter(g=>g.ids.length).map(g=>`<fieldset><legend>${g.title}</legend>${g.ids.map(i=>`<label class="skill"><input type="checkbox" aria-describedby="skillTip" data-skill="${i}" ${r.skills.includes(i)?'checked':''} ${chosenSkills.includes(i)?'disabled':''}>${talents[i].name}<small>${talents[i].cost} зм${i===1?' за свору':''}</small></label>`).join('')}</fieldset>`).join('')}<a href="#talents">Описание талантов</a></details>`:''}
  </div>
  <div class="dialogfoot"><div id="error" aria-live="polite"></div><div class="between"><label class="row">Кол-во <input id="qty" type="number" min="1" step="1" value="${r.qty}"></label><button id="apply" class="button primary"></button></div></div>`;
  function refresh(){
@@ -172,5 +188,6 @@ function editUnit(r,index=-1){
   replaceRows(rows);modal.close();
   notify(index<0?'Боец добавлен':'Изменения сохранены');
  };
+ if(r.u==='chief')bindTalentTips(modal);
  refresh();modal.showModal();
 }
