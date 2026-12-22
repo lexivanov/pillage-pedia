@@ -127,10 +127,6 @@
 /* Предпросмотр отряда */
 .roster-preview {
   padding: 24px;
-  position: sticky;
-  top: 16px;
-  max-height: calc(100vh - 32px);
-  overflow: auto;
 }
 .cost {
   margin-top: 16px;

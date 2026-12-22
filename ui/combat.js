@@ -13,13 +13,7 @@ function statValue(stat, format = String) {
       : label + ' ' + signedNumber(delta)
   );
   const name = format === threshold ? 'Базовый порог' : 'Базовое значение';
-  if (format === threshold) {
-    const raw = stat.modifiers.reduce((sum, change) => sum + change.delta, stat.base);
-    if (raw < 2) changes.push('Единица всегда означает неудачу');
-    if (raw > 9) changes.push('Максимальный порог 9');
-    if (stat.value > 6) changes.push('Бросьте 6, затем ' + threshold(stat.value - 3));
-  }
-  const tip = [name + ' ' + format(stat.base), ...changes, 'Итого ' + value].join('\n');
+  const tip = [name + ' ' + format(stat.base), ...changes].join('\n');
   return `<button type="button" class="modified-stat" data-tip="${escapeHtml(tip)}"
     aria-label="${escapeHtml(value + '. ' + tip)}">${value}</button>`;
 }

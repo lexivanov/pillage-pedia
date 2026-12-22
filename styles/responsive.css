@@ -213,10 +213,6 @@
   .roster-columns {
     display: block;
   }
-  .roster-preview {
-    position: static;
-    max-height: none;
-  }
   .roster-columns:not(.view) .roster-preview,
   .roster-columns.view .unit-catalog {
     display: none;
