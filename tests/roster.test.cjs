@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  createDraftStore,
+  createRosterStore,
+  compatibleRows,
   talents,
   talentEffects,
   factionNames,
@@ -91,7 +92,7 @@ test('Наёмники, бесплатные дротики и неоконче�
   assert.throws(() => parseRoster('Не ростер'));
 });
 
-test('Порядок и доступность талантов в книге и ростербилдере', () => {
+test('Порядок и доступность талантов в книге и разделе «Мои отряды»', () => {
   const group = sections.find((section) => section.id === 'leaderSkills');
   assert.equal(group.items.at(-1).id, 'commonTalents');
   for (const faction of Object.keys(factionNames)) {
@@ -166,45 +167,6 @@ test('Запреты сценариев, пороги численности и 
   roundtrip(army);
 });
 
-test('Старые черновики читаются и записываются без смены ключей и полей', () => {
-  const saved = {
-    f: 'vik',
-    budget: 500,
-    scenario: 0,
-    role: 0,
-    rows: [{ f: 'vik', u: 'chief', qty: 1, gear: [], skills: [5] }],
-  };
-  const storage = new Map([['state', structuredClone(saved)]]);
-  const drafts = createDraftStore(storage);
-  const roster = drafts.current();
-
-  assert.deepEqual(roster, {
-    ...createRoster(),
-    rows: [{ ...createUnit('vik', 'chief'), skills: [5] }],
-  });
-  const other = drafts.switchTo(roster, 'faction', 'sax');
-  assert.deepEqual(other.rows, []);
-  assert.deepEqual(storage.get('state'), saved);
-  assert.deepEqual(storage.get('rows.vik.0.0'), saved.rows);
-  assert.deepEqual(drafts.switchTo(other, 'faction', 'vik'), roster);
-});
-
-test('Отмена импорта возвращает текущий отряд и черновик другой стороны', () => {
-  const drafts = createDraftStore(new Map());
-  const other = { ...createRoster(), scenario: 2, role: 1, rows: [createUnit('vik', 'warrior')] };
-  drafts.save(other);
-  const original = drafts.switchTo(other, 'role', 0);
-  original.rows.push(createUnit('vik', 'chief'));
-  drafts.save(original);
-
-  const imported = { ...other, rows: [createUnit('vik', 'healer')] };
-  const undo = drafts.importDraft(original, imported);
-  assert.deepEqual(drafts.current(), imported);
-  assert.deepEqual(undo(), original);
-  assert.deepEqual(drafts.current(), original);
-  assert.deepEqual(drafts.switchTo(original, 'role', 1), other);
-});
-
 test('Прежний TXT v1 сохраняет сценарий, названия и стоимость', () => {
   const original = [
     'Pillagepedia · Ростер v1',
@@ -232,8 +194,9 @@ test('Локальные ресурсы и ссылки из статей сущ
   const targets = new Set([
     ...Object.keys(rules),
     ...sections.map((section) => section.id),
-    'builder',
+    'rosters',
   ]);
+  for (const faction of Object.keys(factionNames)) targets.add('recruit-' + faction);
   for (const id of Object.keys(scenarioBook)) targets.add('build-' + id);
   for (const article of Object.values(rules)) {
     const links = Array.from(
@@ -244,4 +207,114 @@ test('Локальные ресурсы и ссылки из статей сущ
       assert.ok(targets.has(target), article.id + ' → ' + target);
     }
   }
+});
+
+test('Каталог требует непустое уникальное имя для создания и переименования', () => {
+  const storage = new Map();
+  const store = createRosterStore(storage);
+  assert.throws(() => store.add(createRoster(), '  '), /название/);
+  const first = store.add(createRoster(), '  Северные   волки ');
+  assert.equal(first.name, 'Северные волки');
+  const second = store.add(createRoster(), 'Другой отряд');
+  assert.notEqual(first.id, second.id);
+  assert.throws(
+    () => store.add({ ...createRoster(), faction: 'byz' }, 'северные Волки'),
+    /уже есть/
+  );
+  assert.throws(() => store.update({ ...second, name: 'Северные волки' }), /уже есть/);
+  assert.throws(() => store.update({ ...second, name: ' ' }), /название/);
+  const updated = store.update({ ...first, name: 'ВОЛКИ', budget: 750 });
+  const reloaded = createRosterStore(storage);
+  assert.deepEqual(reloaded.get(first.id), updated);
+  assert.deepEqual(reloaded.get(second.id), second);
+  assert.equal(reloaded.list().length, 2);
+});
+
+test('Повторные копии не разделяют строки, снаряжение и таланты с оригиналом', () => {
+  const store = createRosterStore(new Map());
+  const original = store.add(
+    {
+      ...createRoster(),
+      rows: [
+        { ...createUnit('vik', 'chief'), gear: ['shield'], skills: [5] },
+        { ...createUnit('vik', 'warrior'), quantity: 3 },
+      ],
+    },
+    'Варяг'
+  );
+  const copy = store.duplicate(original.id);
+  const another = store.duplicate(original.id);
+  assert.equal(copy.name, 'Варяг (Копия)');
+  assert.equal(another.name, 'Варяг (Копия 2)');
+  assert.deepEqual(copy.rows, original.rows);
+  copy.rows[0].gear.push('hand');
+  copy.rows[0].skills.pop();
+  copy.rows[1].quantity = 1;
+  store.update(copy);
+  assert.deepEqual(store.get(original.id), original);
+  assert.deepEqual(store.get(another.id).rows, original.rows);
+  original.rows.length = 0;
+  store.update(original);
+  assert.equal(store.get(copy.id).rows.length, 2);
+  store.remove(original.id);
+  assert.throws(() => store.update(original), /удалён/);
+  assert.deepEqual(store.get(copy.id), copy);
+  assert.notEqual(store.add(createRoster(), 'Варяг').id, original.id);
+});
+
+test('Экспорт переносит название, импорт требует уникального имени и нового ID', () => {
+  const store = createRosterStore(new Map());
+  const original = store.add(createRoster(), 'Лев & щит');
+  const imported = parseRoster(rosterText(original));
+  assert.equal(imported.name, original.name);
+  assert.equal(imported.id, undefined);
+  assert.throws(() => store.add(imported, imported.name), /уже есть/);
+  const another = store.add(imported, 'Из файла');
+  assert.notEqual(another.id, original.id);
+  assert.deepEqual(store.get(original.id), original);
+});
+
+test('Старые черновики получают имя по выбору игрока и переносятся только один раз', () => {
+  const rows = [{ f: 'vik', u: 'chief', qty: 1, gear: ['shield'], skills: [5] }];
+  const storage = new Map([
+    ['state', { f: 'vik', scenario: 0, role: 0, budget: 720, rows }],
+    ['rows.vik.0.0', rows],
+    ['rows.vik.2.1', rows],
+    ['rows.vik.1.0', []],
+  ]);
+  const store = createRosterStore(storage);
+  const drafts = store.pendingDrafts();
+  assert.equal(drafts.length, 2);
+  const { key, roster } = drafts.find((draft) => draft.roster.scenario === 0);
+  assert.equal(roster.budget, 720);
+  assert.deepEqual(roster.rows[0], {
+    ...createUnit('vik', 'chief'),
+    gear: ['shield'],
+    skills: [5],
+  });
+  assert.throws(() => store.add(roster, '', key));
+  assert.equal(store.pendingDrafts().length, 2);
+  const named = store.add(roster, 'Старая гвардия', key);
+  store.remove(named.id);
+  assert.equal(createRosterStore(storage).pendingDrafts().length, 1);
+  assert.deepEqual(storage.get(key), rows);
+});
+
+test('При переполнении хранилища каталог не сообщает об успешном сохранении', () => {
+  const storage = new Map();
+  const store = createRosterStore(storage);
+  const saved = store.add(createRoster(), 'Первый');
+  storage.set = () => false;
+  assert.throws(() => store.update({ ...saved, budget: 200 }), /сохранить/);
+  assert.deepEqual(store.get(saved.id), saved);
+});
+
+test('При смене сценария остаются совместимые бойцы, даже если бюджет стал меньше', () => {
+  const foot = createUnit('bre', 'chief');
+  const rider = { ...createUnit('bre', 'warrior'), gear: ['horse'] };
+  const original = { ...createRoster(), faction: 'bre', rows: [foot, rider] };
+  const next = { ...original, scenario: 4, role: 0, budget: 5 };
+  assert.deepEqual(compatibleRows(original, next), [foot]);
+  assert.deepEqual(compatibleRows(original, { ...next, faction: 'vik' }), []);
+  assert.deepEqual(original.rows, [foot, rider]);
 });

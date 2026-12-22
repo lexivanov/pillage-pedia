@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="styles/rules.css" />
     <link rel="stylesheet" href="styles/builder.css" />
     <link rel="stylesheet" href="styles/editor.css" />
+    <link rel="stylesheet" href="styles/library.css" />
     <link rel="stylesheet" href="styles/responsive.css" />
 
     <!-- Данные и правила. Порядок важен для запуска через file://. -->
@@ -38,6 +39,7 @@
     <script defer src="ui/talent-tips.js"></script>
     <script defer src="ui/unit-editor.js"></script>
     <script defer src="ui/roster-view.js"></script>
+    <script defer src="ui/library.js"></script>
     <script defer src="ui/builder.js"></script>
     <script defer src="main.js"></script>
   </head>
@@ -47,7 +49,7 @@
         <a href="#basics" class="logo"><img src="assets/mark.svg" alt="" />Pillagepedia</a>
         <nav class="site-nav" aria-label="Основная навигация">
           <a href="#basics" id="rulesTab"><i data-icon="book"></i>Правила</a>
-          <a href="#builder" id="builderTab"><i data-icon="swords"></i>Ростербилдер</a>
+          <a href="#rosters" id="builderTab"><i data-icon="swords"></i>Мои отряды</a>
         </nav>
         <div class="header-tools">
           <a href="#saved" id="saved" aria-label="Закладки"
@@ -91,7 +93,9 @@
         </aside>
         <section id="articles" aria-label="Правила игры"></section>
       </div>
-      <section id="builder" hidden></section>
+      <section id="rosterLibrary" aria-label="Каталог отрядов" hidden></section>
+      <section id="builder" aria-label="Редактор отряда" hidden></section>
+      <input id="rosterFile" type="file" accept=".txt,text/plain" hidden />
     </main>
     <footer class="site-footer">
       <div class="wrap">

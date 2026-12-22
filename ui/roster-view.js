@@ -57,14 +57,14 @@ function unitName(row, faction) {
   return units[row.unit] + (row.faction === faction ? '' : ' · ' + factionNames[row.faction]);
 }
 
-function renderFilters(roster) {
+function renderRosterFields(roster) {
   const factionsForSide = factionOptions(roster);
   const role =
     roster.scenario >= 2
       ? `<label class="role-field">Сторона
     <select id="role">${renderOptions(sidesFor(roster), roster.role)}</select></label>`
       : '';
-  return `<div class="filters paper">
+  return `
    <label class="scenario-field">Сценарий<select id="scenario">${scenarioOptions(roster)}</select></label>
    ${role}
    <label class="faction-field">Фракция
@@ -75,6 +75,12 @@ function renderFilters(roster) {
    <label class="budget-field">Бюджет, зм
     <input id="budget" type="number" inputmode="numeric" min="1" step="1" value="${roster.budget}">
    </label>
+`;
+}
+
+function renderFilters(roster) {
+  return `<div class="filters paper">
+   ${renderRosterFields(roster)}
    <button class="button primary" id="generate">${icon('wand')}Автосборка</button>
  </div>`;
 }
@@ -118,13 +124,24 @@ function renderCatalog(roster, origin) {
 
 function renderBuilderLayout(roster, origin) {
   const ruleId = roster.scenario ? 'scenario' + roster.scenario : 'limits';
-  return `${renderFilters(roster)}
+  return `<div class="roster-heading">
+    <a href="#rosters" class="row back-link">${icon('arrow')}Все отряды</a>
+    <label class="name-field">Название отряда
+      <input id="editRosterName" class="name-input" type="text" required autocomplete="off"
+        aria-describedby="saveStatus" value="${escapeHtml(roster.name)}">
+    </label>
+    <span class="small" id="saveStatus" role="status"></span>
+  </div>
+  ${renderFilters(roster)}
+  <div class="roster-changes notice between" hidden>
+    <span></span><button id="undoSettings">Отменить</button>
+  </div>
   <div class="file-bar between">
    <div class="hint">${icon('info')}<div>${scenarioNote(roster)} <a href="#${ruleId}">Правила</a></div></div>
    <div class="file-actions row">
     <button class="button" id="importRoster">${icon('upload')}Импорт .txt</button>
     <button class="button" id="exportRoster">${icon('download')}Экспорт .txt</button>
-    <input id="rosterFile" type="file" accept=".txt,text/plain" hidden>
+
    </div>
   </div>
   <div class="roster-tabs"><button id="choose">Набор бойцов</button><button id="view"></button></div>
@@ -205,7 +222,7 @@ function renderRosterPreview(roster, summary, canUndo) {
   ${priests}
   ${extras.join('')}
   ${entries.join('')}
-  <div class="small footnote">Черновик сохраняется в этом браузере отдельно для каждой фракции, стороны и сценария.</div>`;
+  <div class="small footnote">Изменения сохраняются автоматически в этом браузере.</div>`;
 }
 
 function clipboardRoster(roster) {
@@ -216,6 +233,7 @@ function clipboardRoster(roster) {
     return `${row.quantity} × ${unitName(row, roster.faction)} — ${price} зм. ${describeUnit(row)}`;
   });
   return [
+    roster.name,
     `${factionNames[roster.faction]} · ${summary.total} / ${roster.budget} зм`,
     scenarios[roster.scenario] + side,
     ...entries,

@@ -112,3 +112,15 @@ function minimumBudget(roster) {
     (isConvoyAmbush(roster) ? prices.chief.horse + 2 * prices.warrior.horse : 0)
   );
 }
+
+// Совместимых бойцов оставляем даже при превышении нового бюджета.
+// Смена основной фракции начинает набор заново, в том числе для наёмников.
+function compatibleRows(previous, next) {
+  if (previous.faction !== next.faction) return [];
+  return previous.rows.filter((row) => {
+    if (!allowsUnit(next, row.unit)) return false;
+    if (scenarioRules(next).fields && row.skills.length) return false;
+    const available = availablePrices(next, row.faction, row.unit);
+    return row.gear.every((key) => key in available);
+  });
+}

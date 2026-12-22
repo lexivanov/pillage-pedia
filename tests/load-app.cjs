@@ -9,7 +9,7 @@ const scripts = Array.from(
 );
 const expose = `
   return {
-    createDraftStore, talents, talentEffects, factionNames, createUnit, createRoster,
+    createRosterStore, compatibleRows, talents, talentEffects, factionNames, createUnit, createRoster,
     rosterText, parseRoster, generateRoster, availableTalents, unitProfiles, talentGroups,
     rules, sections, compendium, scenarioBook, scenarios, factionOptions, changeRosterSetting,
     assessRoster, minimumBudget, availablePrices, scenarioExtras

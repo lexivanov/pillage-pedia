@@ -6,6 +6,16 @@ const escapeHtml = (text) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 const storage = {
+  keys() {
+    try {
+      const prefix = 'pillage.';
+      return Object.keys(localStorage)
+        .filter((key) => key.startsWith(prefix))
+        .map((key) => key.slice(prefix.length));
+    } catch {
+      return [];
+    }
+  },
   get(key, fallback) {
     try {
       return JSON.parse(localStorage.getItem('pillage.' + key)) ?? fallback;
@@ -17,7 +27,8 @@ const storage = {
     try {
       localStorage.setItem('pillage.' + key, JSON.stringify(value));
     } catch {
-      notify('Браузер не разрешил сохранение на этом устройстве');
+      if (key !== 'rosters') notify('Браузер не разрешил сохранение на этом устройстве');
+      return false;
     }
   },
 };

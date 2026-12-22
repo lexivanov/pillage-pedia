@@ -139,7 +139,10 @@ function editUnit(roster, row, onSave, index = -1) {
   };
   modal.querySelector('#close').onclick = () => modal.close();
   confirmButton.onclick = () => {
-    onSave(rows);
+    if (!onSave(rows)) {
+      modal.querySelector('#error').textContent = selectElement('#saveStatus').textContent;
+      return;
+    }
     modal.close();
     notify(index < 0 ? 'Боец добавлен' : 'Изменения сохранены');
   };

@@ -1,22 +1,29 @@
 // Обработчики ставятся один раз на контейнер. Внутри него можно обновлять
 // только предпросмотр, не прерывая ввод бюджета и не сбрасывая фокус.
 
-function createBuilder(drafts) {
+function createBuilder(store) {
   const container = selectElement('#builder');
   let roster;
   let origin;
   let previewVisible = false;
   let undo = null;
+  let removedCount = 0;
 
   function render() {
     container.innerHTML = renderBuilderLayout(roster, origin);
     renderPreview();
+    saveStatus();
   }
 
   function renderPreview() {
     const summary = assessRoster(roster);
     selectElement('#view').textContent = `Ростер · ${summary.total} / ${roster.budget}`;
     selectElement('#preview').innerHTML = renderRosterPreview(roster, summary, Boolean(undo));
+    const notice = container.querySelector('.roster-changes');
+    notice.hidden = !removedCount;
+    if (removedCount)
+      notice.querySelector('span').textContent =
+        `Из-за новых ограничений из отряда убрано бойцов: ${removedCount}.`;
     showPreview(previewVisible);
   }
 
@@ -31,21 +38,49 @@ function createBuilder(drafts) {
       columns.scrollIntoView();
   }
 
-  function switchDraft(setting, value) {
-    roster = drafts.switchTo(roster, setting, value);
+  function saveStatus(error = '') {
+    const message = container.querySelector('#saveStatus');
+    message.classList.toggle('danger', Boolean(error));
+    message.textContent = error || 'Сохранено в браузере';
+  }
+
+  function commit(next) {
+    try {
+      roster = store.update(next);
+      saveStatus();
+      return true;
+    } catch (error) {
+      saveStatus(error.message);
+      return false;
+    }
+  }
+
+  function switchSetting(setting, value) {
+    const previous = roster;
+    const next = { ...roster };
+    changeRosterSetting(next, setting, value);
+    // Смена сценария не должна подменять отряд чужим черновиком.
+    // При смене фракции или несовместимости набора даём отменить сброс.
+    next.rows = compatibleRows(previous, next);
+    if (!commit(next)) {
+      container.querySelector('#' + setting).value = previous[setting];
+      return;
+    }
+    const count = (rows) => rows.reduce((sum, row) => sum + row.quantity, 0);
+    removedCount = count(previous.rows) - count(next.rows);
+    undo = () => ({ ...previous, name: roster.name });
     origin = roster.faction;
     previewVisible = false;
-    undo = null;
-    drafts.save(roster);
     render();
   }
 
   function replaceRows(rows) {
     const previousRows = roster.rows;
+    if (!commit({ ...roster, rows })) return false;
+    removedCount = 0;
     undo = () => ({ ...roster, rows: previousRows });
-    roster = { ...roster, rows };
-    drafts.save(roster);
     renderPreview();
+    return true;
   }
 
   function generate() {
@@ -54,57 +89,43 @@ function createBuilder(drafts) {
       return notify(
         `Недостаточно золота для обязательного состава. Нужно хотя бы ${minimumBudget(roster)} зм.`
       );
-    replaceRows(rows);
+    if (!replaceRows(rows)) return;
     showPreview(true);
     notify('Отряд собран');
   }
 
-  async function importFile(file) {
-    if (!file) return;
-    try {
-      const incoming = parseRoster(await file.text());
-      if (currentRoute() !== 'builder') return;
-      const restore = drafts.importDraft(roster, incoming);
-      undo = () => {
-        const previous = restore();
-        origin = previous.faction;
-        return previous;
-      };
-      roster = incoming;
-      origin = roster.faction;
-      previewVisible = true;
-      render();
-      notify('Ростер импортирован');
-    } catch (error) {
-      notify('Импорт не выполнен. ' + error.message);
-    }
-  }
-
   container.addEventListener('input', ({ target }) => {
+    if (target.id === 'editRosterName') {
+      const valid = commit({ ...roster, name: target.value });
+      target.setAttribute('aria-invalid', !valid);
+      if (valid) document.title = 'Pillagepedia — ' + roster.name;
+      return;
+    }
     if (target.id !== 'budget') return;
     const budget = target.valueAsNumber;
     if (!Number.isSafeInteger(budget) || budget <= 0) return;
-    roster.budget = budget;
-    drafts.save(roster);
-    renderPreview();
+    if (commit({ ...roster, budget })) renderPreview();
+  });
+
+  container.addEventListener('focusout', ({ target }) => {
+    if (target.id !== 'editRosterName') return;
+    target.value = roster.name;
+    target.removeAttribute('aria-invalid');
+    saveStatus();
   });
 
   container.addEventListener('change', ({ target }) => {
     switch (target.id) {
       case 'scenario':
       case 'role':
-        return switchDraft(target.id, Number(target.value));
+        return switchSetting(target.id, Number(target.value));
       case 'faction':
-        return switchDraft('faction', target.value);
+        return switchSetting('faction', target.value);
       case 'origin':
         origin = target.value;
         return render();
       case 'budget':
         target.value = roster.budget;
-        break;
-      case 'rosterFile':
-        importFile(target.files[0]);
-        target.value = '';
         break;
     }
   });
@@ -149,10 +170,12 @@ function createBuilder(drafts) {
       case 'clearList':
         if (roster.rows.length) replaceRows([]);
         return;
+      case 'undoSettings':
       case 'undo':
-        roster = undo();
+        if (!commit(undo())) return;
+        origin = roster.faction;
+        removedCount = 0;
         undo = null;
-        drafts.save(roster);
         return render();
     }
     if (button.dataset.unit) {
@@ -161,11 +184,14 @@ function createBuilder(drafts) {
     handleRowAction(button.dataset);
   });
 
-  return function openBuilder(scenario) {
-    roster ??= drafts.current();
-    origin ??= roster.faction;
-    if (scenario !== null && scenario !== roster.scenario) return switchDraft('scenario', scenario);
-    drafts.save(roster);
+  return function openBuilder(item) {
+    if (item.id !== roster?.id) {
+      removedCount = 0;
+      undo = null;
+      previewVisible = false;
+      origin = item.faction;
+    }
+    roster = item;
     render();
   };
 }
@@ -174,7 +200,8 @@ function downloadRoster(roster) {
   const file = new Blob(['\uFEFF', rosterText(roster)], { type: 'text/plain;charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
-  link.download = `Pillagepedia — ${factionNames[roster.faction]} — ${roster.budget} зм.txt`;
+  const filename = roster.name.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80);
+  link.download = `Pillagepedia — ${filename} — ${roster.budget} зм.txt`;
   document.body.append(link);
   link.click();
   link.remove();

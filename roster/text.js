@@ -5,6 +5,7 @@ function rosterText(roster) {
   const summary = assessRoster(roster);
   const lines = [
     rosterHeader,
+    ...(roster.name ? ['Название: ' + roster.name] : []),
     'Фракция: ' + factionNames[roster.faction],
     'Сценарий: ' + scenarios[roster.scenario],
     'Сторона: ' + (roster.scenario >= 2 ? sidesFor(roster)[roster.role] : '—'),
@@ -48,6 +49,7 @@ function parseRoster(text) {
     lines[position++] === rosterHeader,
     'Выберите текстовый ростер, экспортированный из Pillagepedia.'
   );
+  const name = lines[position]?.startsWith('Название:') ? field('Название') : '';
   const faction = findKeyByName(factionNames, field('Фракция'));
   requireField(faction, 'Неизвестная фракция.');
   const scenario = scenarios.indexOf(field('Сценарий'));
@@ -58,6 +60,7 @@ function parseRoster(text) {
   const budget = Number(field('Бюджет').match(/^(\d+)\s*зм$/)?.[1]);
   requireField(Number.isSafeInteger(budget) && budget > 0, 'Проверьте бюджет ростера.');
   const roster = { faction, scenario, role, budget, rows: [] };
+  if (name) roster.name = name;
   requireField(factionOptions(roster)[faction], 'Эта фракция недоступна для выбранной стороны.');
 
   // Цены служат для чтения. После ручных правок рассчитываем их по базе правил.

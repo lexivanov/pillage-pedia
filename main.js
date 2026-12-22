@@ -1,6 +1,8 @@
 // Скрипты загружаются с defer. При запуске разметка и данные уже доступны.
 const openReader = createReader();
-const openBuilder = createBuilder(createDraftStore(storage));
+const rosterStore = createRosterStore(storage);
+const openLibrary = createRosterLibrary(rosterStore);
+const openBuilder = createBuilder(rosterStore);
 
 function applyTheme(dark) {
   document.documentElement.classList.toggle('dark', dark);
@@ -18,24 +20,36 @@ function route() {
   const modal = selectElement('#modal');
   if (modal.open) modal.close();
 
-  // Переход из статьи выбирает сценарий однократно. Обновление страницы сохраняет выбор игрока.
-  const match = currentRoute().match(/^build-(\d+)$/);
-  const scenario = match && scenarioBook[match[1]] ? Number(match[1]) : null;
-  if (scenario !== null) history.replaceState(null, '', '#builder');
+  // Из статьи открывается форма нового отряда, уже созданные составы не меняются.
+  const scenarioId = currentRoute().match(/^build-(\d+)$/)?.[1];
+  const faction = currentRoute().match(/^recruit-([a-z]+)$/)?.[1];
+  let initialRoster;
+  if (scenarioBook[scenarioId] || factions[faction]) {
+    initialRoster = createRoster();
+    if (scenarioId) changeRosterSetting(initialRoster, 'scenario', Number(scenarioId));
+    else initialRoster.faction = faction;
+    history.replaceState(null, '', '#rosters');
+  }
 
+  const rosterId = currentRoute().match(/^roster-(\d+)$/)?.[1];
+  const roster = rosterId && rosterStore.get(Number(rosterId));
+  if (rosterId && !roster) history.replaceState(null, '', '#rosters');
   const id = currentRoute();
-  const building = id === 'builder';
+  const building = id === 'rosters' || Boolean(roster);
   document.body.classList.toggle('building', building);
-  selectElement('#builder').hidden = !building;
+  selectElement('#rosterLibrary').hidden = id !== 'rosters';
+  selectElement('#builder').hidden = !roster;
+  if (!roster) selectElement('#builder').replaceChildren();
   selectElement('#reader').hidden = building;
   selectElement('#rulesTab').classList.toggle('selected', !building && id !== 'saved');
   selectElement('#builderTab').classList.toggle('selected', building);
   selectElement('#saved').classList.toggle('selected', id === 'saved');
-  const title = building ? 'Ростербилдер' : 'Правила игры';
+  const title = building ? 'Мои отряды' : 'Правила игры';
   selectElement('h1').textContent = title;
-  document.title = 'Pillagepedia — ' + (rules[id]?.title || title);
+  document.title = 'Pillagepedia — ' + (roster?.name || rules[id]?.title || title);
 
-  if (building) openBuilder(scenario);
+  if (roster) openBuilder(roster);
+  else if (building) openLibrary(initialRoster);
   else openReader();
   window.scrollTo(0, 0);
   document.getElementById('rule-' + id)?.scrollIntoView({ block: 'start' });

@@ -193,6 +193,7 @@ label {
   font-weight: 550;
 }
 select,
+.name-input,
 input[type='number'] {
   background: var(--paper);
   color: var(--text);

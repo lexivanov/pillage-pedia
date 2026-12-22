@@ -165,7 +165,7 @@ function createReader() {
     searchInput.focus();
   };
   document.addEventListener('keydown', (event) => {
-    if (currentRoute() === 'builder' || selectElement('#modal').open) return;
+    if (selectElement('#reader').hidden || selectElement('#modal').open) return;
     if (event.key === '/' && document.activeElement !== searchInput) {
       event.preventDefault();
       searchInput.focus();

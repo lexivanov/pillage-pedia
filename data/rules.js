@@ -246,7 +246,7 @@ rule(
   'Формирование и стоимость армии',
   90,
   'limits talents types',
-  [...pageLines(90, 1), ...pageLines(91, 0, 8), '[builder|Открыть ростербилдер]'],
+  [...pageLines(90, 1), ...pageLines(91, 0, 8), '[rosters|Открыть раздел «Мои отряды»]'],
   91
 );
 rule('limits', 'Ограничения при наборе', 91, 'chief cart wal mag', pageLines(91, 9));
@@ -305,7 +305,7 @@ for (const [id, definition] of Object.entries(factions)) {
     definition.name,
     sourcePage,
     'limits ' + (id === 'free' ? 'commonTalents' : talentArticleId(id)) + ' weather',
-    [traits[id], ...text, '[builder|Перейти к сборке отряда]'],
+    [traits[id], ...text, `[recruit-${id}|Собрать отряд этой фракции]`],
     isEastern ? 'e' + definition.page : sourcePage
   );
 }
@@ -342,7 +342,7 @@ section('games', 'Сценарии', 'map');
 rule('scenariosIntro', 'Как устроен сценарий', 107, 'battle army setup', pageLines(107, 1));
 rule('battle', 'Бюджет, размер поля и развёртывание', 106, 'army initiative', pages[106]);
 
-// Индекс сценария входит в ссылку и ключ черновика. 0 — свободная игра.
+// Индекс сценария входит в ссылку и сохранённый отряд. 0 — свободная игра.
 const baseScenarios = [
   {
     title: 'Свободная игра',
