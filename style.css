@@ -100,6 +100,7 @@ th{color:var(--green);background:var(--wash)}
 mark{background:#ffde8c;color:#241e13;border-radius:2px}
 footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-size:13px}
 footer .wrap,footer .wrap>div+div{justify-content:space-between;gap:20px;flex-wrap:wrap}
+footer .wrap>div+div{justify-content:flex-start;row-gap:10px}
 #toast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:#172f2b;color:white;border-radius:8px;box-shadow:0 4px 16px #0002;padding:11px 20px;width:max-content;max-width:90%;opacity:0;pointer-events:none;transition:opacity .15s;z-index:10}
 #toast.show{opacity:1}
 

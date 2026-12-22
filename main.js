@@ -44,6 +44,10 @@ for(const r of Object.values(rules)){
  r.search=norm([r.title,...r.body.map(clean),faq[r.id]?.[1]].join(' '));
 }
 function src(n){
+ if(String(n).startsWith('s')){
+  const num=n.slice(1);
+  return `<a class="source" target="_blank" href="rules_source/Pillage_Ovtsy_i_Uli.pdf#page=${num}">Овцы и ульи · стр. ${num}</a>`;
+ }
  if(String(n).startsWith('c')){
   const num=n.slice(1);
   return `<a class="source" target="_blank" title="Открыть оригинал на английском" href="rules_source/Pillage_Compendium_Scenarios_V1_3_EN.pdf#page=${num}">Компендиум · стр. ${num}</a>`;
