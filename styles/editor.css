@@ -1,0 +1,121 @@
+/* Окно настройки бойца */
+.unit-editor {
+  padding: 0;
+  color: var(--text);
+  width: min(520px, 96vw);
+  max-height: 91dvh;
+}
+.unit-editor::backdrop {
+  background: #071a19a8;
+}
+body:has(.unit-editor[open]) {
+  overflow: hidden;
+}
+.dialog-header,
+.dialog-footer {
+  position: sticky;
+  background: var(--paper);
+  padding: 16px 22px;
+  z-index: 1;
+}
+.dialog-header {
+  top: 0;
+  border-bottom: 1px solid var(--stroke);
+}
+.dialog-footer {
+  bottom: 0;
+  border-top: 1px solid var(--stroke);
+}
+.config {
+  padding: 16px 22px;
+}
+.config p {
+  margin-top: 10px;
+}
+fieldset {
+  border: 0;
+  margin: 14px 0 0;
+  padding: 0;
+}
+legend,
+summary {
+  font-weight: 650;
+  color: var(--green);
+  padding: 0;
+  margin: 5px 0;
+}
+summary {
+  cursor: pointer;
+}
+fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  color: var(--text);
+  font-weight: 400;
+  cursor: pointer;
+  font-size: 15px;
+}
+fieldset label:has(:disabled) {
+  opacity: 0.5;
+}
+fieldset small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+fieldset input {
+  width: 17px;
+  height: 17px;
+  accent-color: #17524b;
+  flex-shrink: 0;
+}
+input.unit-quantity {
+  width: 75px;
+  margin: 0;
+}
+.editor-message:not(:empty) {
+  margin-bottom: 10px;
+}
+
+.editor-message {
+  color: var(--danger);
+  font-size: 14px;
+}
+
+/* Таланты и подсказка */
+.skill-help {
+  font-size: 13px;
+}
+.skill {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  border-radius: 6px;
+  min-height: 38px;
+  padding-inline: 5px;
+}
+.talent-tooltip {
+  position: fixed;
+  z-index: 3;
+  width: min(355px, calc(100vw - 20px));
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 13px 16px;
+  border-radius: 9px;
+  color: #fffdf3;
+  background: #143630;
+  box-shadow: 0 4px 18px #0003;
+  border: 1px solid #af945d;
+  pointer-events: none;
+}
+.talent-tooltip strong {
+  display: block;
+  color: var(--gold);
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.skill:hover {
+  background: var(--wash);
+}

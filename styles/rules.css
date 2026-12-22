@@ -1,0 +1,240 @@
+/* Содержание */
+.reader {
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr);
+  gap: 40px;
+}
+.sidebar {
+  padding: 12px;
+  align-self: start;
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.contents-toggle {
+  display: flex;
+  align-items: center;
+  font: bold 22px var(--serif);
+  color: var(--green);
+  gap: 11px;
+  width: 100%;
+  padding: 9px 11px 18px;
+  cursor: default;
+}
+.contents-toggle .i-list {
+  color: var(--accent);
+  width: 21px;
+}
+.contents-toggle .i-down {
+  display: none;
+}
+.contents-list {
+  display: grid;
+  gap: 2px;
+}
+.contents-list a {
+  display: flex;
+  align-items: center;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 15px;
+  padding: 11px 12px;
+  line-height: 22px;
+  gap: 12px;
+  border-radius: 7px;
+  font-weight: 500;
+}
+.contents-list .icon {
+  color: var(--muted);
+}
+.contents-list .i-right {
+  margin-left: auto;
+  width: 15px;
+  opacity: 0.78;
+}
+.contents-list a:hover {
+  background: var(--wash);
+}
+.contents-list .active,
+.contents-list .active:hover {
+  color: #fff;
+  background: #1b4942;
+  font-weight: 600;
+}
+.contents-list .active .icon {
+  color: var(--gold);
+}
+.contents-list a:last-child {
+  margin-top: 7px;
+  border-top: 1px solid var(--line);
+}
+
+/* Статьи и результаты поиска */
+.expand-all,
+.next {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--teal);
+}
+.expand-all:hover,
+.next:hover {
+  color: var(--accent);
+}
+.expand-all .icon {
+  width: 17px;
+}
+.rule-card {
+  margin-bottom: 14px;
+  scroll-margin: 20px;
+}
+.rule-header {
+  display: flex;
+  align-items: center;
+  padding: 22px 25px;
+  gap: 14px;
+  cursor: pointer;
+}
+.rule-header h3 button {
+  text-align: left;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.rule-header:hover h3 {
+  color: var(--teal);
+}
+.source {
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--bg);
+  padding: 2px 9px;
+  border-radius: 5px;
+  text-decoration: none;
+}
+.open .i-down,
+.contents-toggle[aria-expanded='true'] .i-down {
+  transform: rotate(180deg);
+}
+.open .search-snippet,
+.rule-card:not(.open) .rule-body {
+  display: none;
+}
+.rule-body,
+.search-snippet {
+  margin: 0 27px 24px;
+  line-height: 1.66;
+  overflow-wrap: anywhere;
+}
+.search-snippet {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 15px;
+}
+.rule-body p + p,
+.rule-body p + h4,
+.rule-body h4 + h4 {
+  margin-top: 13px;
+}
+.rule-body h4 {
+  color: var(--green);
+  font-size: 18px;
+  margin: 22px 0 7px;
+}
+.rule-body h4:first-child {
+  margin-top: 0;
+}
+.rule-body .bullet + .bullet {
+  margin-top: 5px;
+}
+.rule-body .bullet {
+  padding-left: 17px;
+  text-indent: -15px;
+}
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 16px;
+}
+.step b {
+  font: bold 16px/26px var(--serif);
+  border: 1px solid #b4955d65;
+  background: #ccab6e20;
+  color: var(--accent);
+  border-radius: 50%;
+  width: 28px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.step strong {
+  color: var(--green);
+}
+.related {
+  display: flex;
+  align-items: center;
+  gap: 9px 18px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--stroke);
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.related .icon {
+  color: var(--accent);
+  width: 18px;
+}
+.related a,
+.next {
+  text-decoration: none;
+  font-weight: 550;
+}
+.next {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin: 24px 0;
+}
+mark {
+  background: #ffde8c;
+  color: #241e13;
+  border-radius: 2px;
+}
+
+/* Таблицы и карты */
+.table {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 20px 0;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 15px;
+}
+td,
+th {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 12px;
+  text-align: center;
+}
+td:first-child,
+th:first-child {
+  text-align: left;
+}
+th {
+  color: var(--green);
+  background: var(--wash);
+}
+.map {
+  max-width: min(100%, 600px);
+  display: block;
+  margin: 18px auto;
+}
+.scenario-index :is(td, th):not(:first-child) {
+  white-space: nowrap;
+}

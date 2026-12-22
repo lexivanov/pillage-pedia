@@ -1,70 +1,128 @@
 <!doctype html>
 <html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#102b29">
-<title>Pillagepedia — Правила игры</title>
-<link rel="icon" href="assets/mark.svg">
-<link rel="stylesheet" href="style.css">
-<script defer src="data/pages.js"></script>
-<script defer src="data/factions.js"></script>
-<script defer src="army.js"></script>
-<script defer src="data/rules.js"></script>
-<script defer src="data/compendium.js"></script>
-<script defer src="scenario.js"></script>
-<script defer src="data/faq.js"></script>
-<script defer src="icons.js"></script>
-<script defer src="talent-tips.js"></script>
-<script defer src="roster-file.js"></script>
-<script defer src="builder.js"></script>
-<script defer src="main.js"></script>
-</head>
-<body>
-<header>
-  <div class="wrap top">
-    <a href="#basics" class="logo"><img src="assets/mark.svg" alt="">Pillagepedia</a>
-    <nav aria-label="Основная навигация">
-      <a href="#basics" id="rulesTab"><i data-icon="book"></i>Правила</a>
-      <a href="#builder" id="builderTab"><i data-icon="swords"></i>Ростербилдер</a>
-    </nav>
-    <div class="tools"><a href="#saved" id="saved" aria-label="Закладки"><i data-icon="bookmark"></i><span>Закладки</span></a>
-    <button id="theme" aria-label="Сменить тему" title="Сменить тему"></button></div>
-  </div>
-</header>
-<div class="hero">
-  <div class="wrap">
-    <h1>Правила игры</h1>
-    <div id="intro">Основная книга, дополнения, компендиум и FAQ 2026</div>
-    <div id="searchbox"><i data-icon="search"></i>
-      <input id="query" aria-label="Поиск по правилам" placeholder="Поиск по правилам..." autocomplete="off">
-      <button id="reset" aria-label="Очистить поиск" hidden><i data-icon="x"></i></button><kbd>/</kbd>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#102b29" />
+    <title>Pillagepedia — Правила игры</title>
+    <link rel="icon" href="assets/mark.svg" />
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/layout.css" />
+    <link rel="stylesheet" href="styles/rules.css" />
+    <link rel="stylesheet" href="styles/builder.css" />
+    <link rel="stylesheet" href="styles/editor.css" />
+    <link rel="stylesheet" href="styles/responsive.css" />
+
+    <!-- Данные и правила. Порядок важен для запуска через file://. -->
+    <script defer src="data/pages.js"></script>
+    <script defer src="data/factions.js"></script>
+    <script defer src="roster/units.js"></script>
+    <script defer src="roster/talents.js"></script>
+    <script defer src="data/rules.js"></script>
+    <script defer src="data/compendium.js"></script>
+    <script defer src="data/faq.js"></script>
+    <script defer src="data/talent-effects.js"></script>
+
+    <!-- Расчёты и сохранения без обращения к DOM. -->
+    <script defer src="roster/scenarios.js"></script>
+    <script defer src="roster/validation.js"></script>
+    <script defer src="roster/generator.js"></script>
+    <script defer src="roster/text.js"></script>
+    <script defer src="roster/drafts.js"></script>
+
+    <!-- Интерфейс и запуск приложения. -->
+    <script defer src="ui/icons.js"></script>
+    <script defer src="ui/common.js"></script>
+    <script defer src="ui/rule-markup.js"></script>
+    <script defer src="ui/reader.js"></script>
+    <script defer src="ui/talent-tips.js"></script>
+    <script defer src="ui/unit-editor.js"></script>
+    <script defer src="ui/roster-view.js"></script>
+    <script defer src="ui/builder.js"></script>
+    <script defer src="main.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap header-bar">
+        <a href="#basics" class="logo"><img src="assets/mark.svg" alt="" />Pillagepedia</a>
+        <nav class="site-nav" aria-label="Основная навигация">
+          <a href="#basics" id="rulesTab"><i data-icon="book"></i>Правила</a>
+          <a href="#builder" id="builderTab"><i data-icon="swords"></i>Ростербилдер</a>
+        </nav>
+        <div class="header-tools">
+          <a href="#saved" id="saved" aria-label="Закладки"
+            ><i data-icon="bookmark"></i><span>Закладки</span></a
+          >
+          <button
+            id="theme"
+            class="theme-toggle"
+            aria-label="Сменить тему"
+            title="Сменить тему"
+          ></button>
+        </div>
+      </div>
+    </header>
+    <div class="hero">
+      <div class="wrap">
+        <h1>Правила игры</h1>
+        <div id="intro" class="hero-intro">Основная книга, дополнения, компендиум и FAQ 2026</div>
+        <div id="searchbox" class="search-box">
+          <i data-icon="search"></i>
+          <input
+            id="query"
+            class="search-input"
+            aria-label="Поиск по правилам"
+            placeholder="Поиск по правилам..."
+            autocomplete="off"
+          />
+          <button id="reset" class="search-reset" aria-label="Очистить поиск" hidden>
+            <i data-icon="x"></i></button
+          ><kbd>/</kbd>
+        </div>
+      </div>
     </div>
-  </div>
-</div>
-<main class="wrap">
-  <div id="reader">
-    <aside>
-      <button id="menu" aria-expanded="false"><i data-icon="list"></i>Содержание<span class="line"></span><i data-icon="down"></i></button>
-      <div id="contents"></div>
-    </aside>
-    <section id="articles" aria-label="Правила игры"></section>
-  </div>
-  <section id="builder" hidden></section>
-</main>
-<footer><div class="wrap">
-<div><strong>Pillagepedia</strong> · Неофициальный справочник для личной игры<br>© Pillage 2025 · Гийом Руссело, Triskell Interactive · Основная книга и «Восток» в переводе Александра Лосева</div>
-<div>
-  <a href="rules_source/Pillage_rus.pdf" target="_blank">Книга правил</a>
-  <a href="rules_source/Pillage_Vostok.pdf" target="_blank">Восток</a>
-  <a href="rules_source/Pillage_Ovtsy_i_Uli.pdf" target="_blank">Овцы и ульи</a>
-  <a href="rules_source/Pillage_Compendium_Scenarios_V1_3_EN.pdf" target="_blank">Компендиум 1.3 · EN</a>
-  <a href="rules_source/Pillage_FAQ_rus.pdf" target="_blank">FAQ 1.2</a>
-  <span><a href="rules_source/Pillage_Markery_i_lineyki.pdf" target="_blank">Маркеры и линейки</a> · печать на А4 в масштабе 100%</span>
-</div>
-<a href="mailto:lex7.ivanov@yandex.ru?subject=%D0%9E%D0%B1%D1%80%D0%B0%D1%82%D0%BD%D0%B0%D1%8F%20%D1%81%D0%B2%D1%8F%D0%B7%D1%8C%20%D0%BF%D0%BE%20Pillagepedia"><i data-icon="mail"></i>Обратная связь</a>
-</div></footer>
-<div id="toast" role="status"></div>
-<dialog id="modal"></dialog>
-</body>
+    <main class="wrap">
+      <div id="reader" class="reader">
+        <aside class="paper sidebar">
+          <button id="menu" class="contents-toggle" aria-expanded="false">
+            <i data-icon="list"></i>Содержание<span class="line"></span><i data-icon="down"></i>
+          </button>
+          <div id="contents" class="contents-list"></div>
+        </aside>
+        <section id="articles" aria-label="Правила игры"></section>
+      </div>
+      <section id="builder" hidden></section>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <div>
+          <strong>Pillagepedia</strong> · Неофициальный справочник для личной игры<br />© Pillage
+          2025 · Гийом Руссело, Triskell Interactive · Основная книга и «Восток» в переводе
+          Александра Лосева
+        </div>
+        <div class="resources">
+          <a href="rules_source/Pillage_rus.pdf" target="_blank">Книга правил</a>
+          <a href="rules_source/Pillage_Vostok.pdf" target="_blank">Восток</a>
+          <a href="rules_source/Pillage_Ovtsy_i_Uli.pdf" target="_blank">Овцы и ульи</a>
+          <a href="rules_source/Pillage_Compendium_Scenarios_V1_3_EN.pdf" target="_blank"
+            >Компендиум 1.3 · EN</a
+          >
+          <a href="rules_source/Pillage_FAQ_rus.pdf" target="_blank">FAQ 1.2</a>
+          <span
+            ><a href="rules_source/Pillage_Markery_i_lineyki.pdf" target="_blank"
+              >Маркеры и линейки</a
+            >
+            · печать на А4 в масштабе 100%</span
+          >
+        </div>
+        <a
+          class="feedback"
+          href="mailto:lex7.ivanov@yandex.ru?subject=%D0%9E%D0%B1%D1%80%D0%B0%D1%82%D0%BD%D0%B0%D1%8F%20%D1%81%D0%B2%D1%8F%D0%B7%D1%8C%20%D0%BF%D0%BE%20Pillagepedia"
+          ><i data-icon="mail"></i>Обратная связь</a
+        >
+      </div>
+    </footer>
+    <div id="toast" class="toast" role="status"></div>
+    <dialog id="modal" class="paper unit-editor"></dialog>
+  </body>
 </html>
