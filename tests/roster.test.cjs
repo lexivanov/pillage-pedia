@@ -398,6 +398,47 @@ test('Русы с двумя клинками, грибы и численный 
   assert.deepEqual(original, roster);
 });
 
+test('Движение и рывок показывают штраф за класс брони относительно ББ', () => {
+  const army = armyEffects(createRoster());
+  const warrior = createUnit('nor', 'warrior');
+  for (const [gear, foot, mounted] of [
+    [[], 8, 14],
+    [['armour'], 7, 14],
+    [['shield'], 7, 14],
+    [['armour', 'shield'], 6, 12],
+  ]) {
+    const rider = { ...warrior, gear: [...gear, 'horse'] };
+    for (const [dismounted, base, distance] of [
+      [false, 14, mounted],
+      [true, 8, foot],
+    ]) {
+      const { movement, charge } = combatProfile(rider, army, { dismounted });
+      assert.equal(movement.base, base);
+      assert.equal(movement.value, distance);
+      assert.deepEqual(
+        movement.modifiers.map((change) => change.delta),
+        distance === base ? [] : [distance - base]
+      );
+      assert.deepEqual(charge, movement);
+    }
+  }
+});
+
+test('Штраф за доспехи складывается со штрафом пешего мадьяра и бонусом рывка', () => {
+  const chief = { ...createUnit('mag', 'chief'), skills: [11], gear: ['armour'] };
+  const { movement, charge } = combatProfile(
+    chief,
+    armyEffects({ ...createRoster(), rows: [chief] })
+  );
+  assert.equal(movement.value, 6);
+  assert.equal(charge.value, 7);
+  assert.deepEqual(charge.modifiers, [
+    { label: 'Доспехи (ЧБ)', delta: -1 },
+    { label: 'Пеший мадьяр', delta: -1 },
+    { label: 'Угощение Медовухой', delta: 1 },
+  ]);
+});
+
 test('Датский топор, щит, бронированные кони и спешивание', () => {
   const army = armyEffects({
     ...createRoster(),

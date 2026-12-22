@@ -7,10 +7,9 @@ const armourName = (level) => armourClasses[level];
 function statValue(stat, format = String) {
   const value = format(stat.value);
   if (!stat.modifiers.length) return value;
-  const changes = stat.modifiers.map(({ label, delta }) =>
-    format === threshold
-      ? label + ' ' + signedNumber(delta) + ' к порогу'
-      : label + ' ' + signedNumber(delta)
+  const suffix = format === threshold ? ' к порогу' : format === inches ? '″' : '';
+  const changes = stat.modifiers.map(
+    ({ label, delta }) => label + ' ' + signedNumber(delta) + suffix
   );
   const name = format === threshold ? 'Базовый порог' : 'Базовое значение';
   const tip = [name + ' ' + format(stat.base), ...changes].join('\n');

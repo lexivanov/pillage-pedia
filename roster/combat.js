@@ -100,6 +100,18 @@ function armourLevel(row, useShield = true) {
   return Number(row.gear.includes('armour')) + Number(useShield && row.gear.includes('shield'));
 }
 
+// В таблице уже учтена броня. Показываем разницу с ББ как один штраф за класс.
+function armourMovementModifier(row, distances) {
+  const level = armourLevel(row);
+  const delta = distances[level] - distances[0];
+  if (!delta) return null;
+
+  let source = 'Доспехи и щит (ПБ)';
+  if (row.unit === 'knight') source = 'Полная броня рыцаря (ПБ)';
+  else if (level === 1) source = row.gear.includes('armour') ? 'Доспехи (ЧБ)' : 'Щит (ЧБ)';
+  return modifier(source, delta);
+}
+
 function combatProfile(row, army, options = {}) {
   const has = (key) => row.gear.includes(key);
   const chief = row.unit === 'chief';
@@ -110,9 +122,10 @@ function combatProfile(row, army, options = {}) {
   const footPenalty = hungarianFoot && modifier('Пеший мадьяр', 1);
   const { skills } = army;
   const retreatTalent = mounted ? 10 : 8;
-  const armour = armourLevel(row);
+  const distances = mounted ? mountedMovement : footMovement;
   const movement = combatStat(
-    (mounted ? mountedMovement : footMovement)[armour],
+    distances[0],
+    armourMovementModifier(row, distances),
     hungarianFoot && modifier('Пеший мадьяр', -1)
   );
   const charge = combatStat(
