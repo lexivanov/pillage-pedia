@@ -76,7 +76,7 @@ function scenarioExtras(roster, summary) {
         'Пленники конвоя · ' + Math.floor(summary.fighters / 3) + ' (один на троих бойцов)'
       );
     if (scenario.sacrifice) lines.push('Свинья Ванда · ЧБ, 2 очка здоровья, движение 6″');
-    if (scenario.knight) lines.push('Белый рыцарь · ПБ, 4 очка здоровья, конь и ручное оружие');
+    if (scenario.knight) lines.push('Белый рыцарь · ПБ, 4 очка здоровья, конь и одноручное оружие');
     if (scenario.market) lines.push('4 торговца · ББ, по 1 очку здоровья, без снаряжения');
     if (scenario.defenderExtras) lines.push(scenario.defenderExtras);
   }
@@ -95,22 +95,6 @@ function changeRosterSetting(roster, key, value) {
   }
   const choices = factionOptions(roster);
   if (!choices[roster.faction]) roster.faction = Object.keys(choices)[0];
-}
-
-function minimumWarriors(roster) {
-  if (isConvoyAmbush(roster)) return roster.faction === 'mag' ? 2 : 8;
-  if (isBoardingShip(roster) || scenarioRules(roster).entourage) return 2;
-  if (scenarioRules(roster).haul && roster.role) return 5;
-  return 0;
-}
-
-function minimumBudget(roster) {
-  const prices = unitProfiles(roster.faction);
-  return (
-    prices.chief.base +
-    prices.warrior.base * (minimumWarriors(roster) + (needsConanDouble(roster) ? 1 : 0)) +
-    (isConvoyAmbush(roster) ? prices.chief.horse + 2 * prices.warrior.horse : 0)
-  );
 }
 
 // Совместимых бойцов оставляем даже при превышении нового бюджета.

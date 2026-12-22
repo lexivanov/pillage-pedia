@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="styles/builder.css" />
     <link rel="stylesheet" href="styles/editor.css" />
     <link rel="stylesheet" href="styles/library.css" />
+    <link rel="stylesheet" href="styles/sheet.css" />
     <link rel="stylesheet" href="styles/responsive.css" />
 
     <!-- Данные и правила. Порядок важен для запуска через file://. -->
@@ -26,8 +27,8 @@
 
     <!-- Расчёты и сохранения без обращения к DOM. -->
     <script defer src="roster/scenarios.js"></script>
+    <script defer src="roster/combat.js"></script>
     <script defer src="roster/validation.js"></script>
-    <script defer src="roster/generator.js"></script>
     <script defer src="roster/text.js"></script>
     <script defer src="roster/drafts.js"></script>
 
@@ -37,8 +38,10 @@
     <script defer src="ui/rule-markup.js"></script>
     <script defer src="ui/reader.js"></script>
     <script defer src="ui/talent-tips.js"></script>
+    <script defer src="ui/combat.js"></script>
     <script defer src="ui/unit-editor.js"></script>
     <script defer src="ui/roster-view.js"></script>
+    <script defer src="ui/sheet.js"></script>
     <script defer src="ui/library.js"></script>
     <script defer src="ui/builder.js"></script>
     <script defer src="main.js"></script>
@@ -94,6 +97,7 @@
         <section id="articles" aria-label="Правила игры"></section>
       </div>
       <section id="rosterLibrary" aria-label="Каталог отрядов" hidden></section>
+      <section id="rosterSheet" aria-label="Карточки бойцов" hidden></section>
       <section id="builder" aria-label="Редактор отряда" hidden></section>
       <input id="rosterFile" type="file" accept=".txt,text/plain" hidden />
     </main>

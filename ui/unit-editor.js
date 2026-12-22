@@ -1,38 +1,90 @@
-// Редактор меняет только копию строки. Отмена или переход к правилу оставляет отряд как был.
-
+// Нативные поля сохраняют управление стрелками, пробелом и голосовым вводом.
 function equipmentFields(row, prices) {
-  const multiple = canCombineWeapons(row);
   const required = requiredEquipment[row.unit] || [];
   const groups = [
+    { label: 'Обязательное снаряжение', keys: required, fixed: true },
     { label: 'Защита', keys: ['armour', 'shield'] },
-    { label: 'Оружие ближнего боя', keys: meleeWeapons, radio: !multiple, empty: equipment.knife },
     {
-      label: 'Оружие дальнего боя',
-      keys: rangedWeapons,
-      radio: true,
-      empty: 'Без оружия дальнего боя',
+      label: 'Оружие ближнего боя',
+      keys: meleeWeapons,
+      radio: !canCombineWeapons(row),
+      empty: 'knife',
     },
+    { label: 'Оружие дальнего боя', keys: rangedWeapons, radio: true, empty: 'unarmed' },
     { label: 'Особое снаряжение', keys: ['horse', 'flag', 'horn', 'dogs'] },
   ];
-
   return groups
-    .map(({ label, keys, radio, empty }) => {
-      const available = keys.filter((key) => key in prices && !required.includes(key));
+    .map(({ label, keys, radio, empty, fixed }) => {
+      const available = keys.filter((key) => key in prices && (fixed || !required.includes(key)));
       if (!available.length) return '';
-      const hasSelection = available.some((key) => row.gear.includes(key));
-      if (radio) available.unshift('none');
-      const inputs = available.map((key) => {
-        const checked = key === 'none' ? !hasSelection : row.gear.includes(key);
-        const name = key === 'none' ? empty : equipmentName(row.faction, key);
-        return `<label>
-    <input type="${radio ? 'radio' : 'checkbox'}" name="${radio ? label : key}"
-      data-gear="${key}" ${checked ? 'checked' : ''}>
-    ${name}<small>${prices[key] || 0} зм</small>
-   </label>`;
+      const selected = available.some((key) => row.gear.includes(key));
+      if (radio) available.unshift(empty);
+      const cards = available.map((key) => {
+        const checked = key === empty ? !selected : row.gear.includes(key);
+        const name =
+          key === 'unarmed' ? 'Без оружия дальнего боя' : equipmentName(row.faction, key);
+        const field = fixed
+          ? ''
+          : `<input type="${radio ? 'radio' : 'checkbox'}" name="${radio ? label : key}"
+        data-gear="${key === empty ? 'none' : key}" ${checked ? 'checked' : ''}>`;
+        const tag = fixed ? 'div' : 'label';
+        return `<${tag} class="gear-card">
+        ${field}
+        <span class="gear-title">${fixed ? '' : icon('check')}<b>${name}</b><small>${prices[key] || 0} зм</small></span>
+        <span class="gear-info" data-info="${key}"></span>
+      </${tag}>`;
       });
-      return `<fieldset><legend>${label}</legend>${inputs.join('')}</fieldset>`;
+      return `<fieldset><legend>${label}</legend><div class="gear-grid">${cards.join('')}</div></fieldset>`;
     })
     .join('');
+}
+
+function equipmentInfo(key, row, army) {
+  if (key === 'unarmed') return 'Оставляет доступными все виды оружия ближнего боя.';
+  if (weaponTable[key]) {
+    const weapon = weaponProfile(key, row, army);
+    const targets = weapon.hits.map(
+      (hit, i) => `<span>${armourClasses[i]} <b>${threshold(hit.value)}</b></span>`
+    );
+    let info = `<span class="gear-values">${targets.join('')}</span>`;
+    if (weapon.range) {
+      const shots = weapon.shots.map((stat) => stat.value).join(' / ');
+      info += `<b>${inches(weapon.range.value)} · ${shots} выстр.</b> ${weapon.blocked ? 'Только пешком. ' : ''}`;
+    }
+    return info + weaponEffect(weapon, row);
+  }
+  const withItem = { ...row, gear: [...new Set([...row.gear, key])] };
+  const profile = combatProfile(withItem, army);
+  let stats = '';
+  if (key === 'armour' || key === 'shield') {
+    const melee = profile.melee[0].defence;
+    const shooting = profile.shootingDefence;
+    stats = `Бой ${defenceText(melee, false)} · Обстрел ${defenceText(shooting, false)}`;
+  }
+  if (key === 'horse')
+    stats = `Ход ${inches(profile.movement.value)} · Конь ${armourName(profile.horseArmour.value)} · ${threshold(profile.horseDefence.value)}`;
+  if (key === 'dogs') stats = `Псов в своре · ${army.dogs.value} · Рывок 8″`;
+  return (stats ? `<span class="gear-values">${stats}</span>` : '') + equipmentEffects[key];
+}
+
+function refreshEquipment(modal, candidate, row) {
+  const army = armyEffects(candidate);
+  const profile = combatProfile(row, army);
+  for (const field of modal.querySelectorAll('[data-info]')) {
+    field.innerHTML = equipmentInfo(field.dataset.info, row, army);
+  }
+  const summary = modal.querySelector('.fighter-summary');
+  if (row.unit === 'cart') {
+    summary.textContent = '2 ОЗ · ПБ без броска защиты · Ход 6″';
+    return;
+  }
+  const defence = profile.melee.map((weapon) => threshold(weapon.defence.target.value));
+  summary.textContent = [
+    profile.health.value + ' ОЗ',
+    'Атаки ' + profile.attacks.value,
+    'Ход ' + inches(profile.movement.value),
+    'Защита в бою ' + [...new Set(defence)].join(' / '),
+  ].join('  ·  ');
 }
 
 function talentFields(row, chosenSkills) {
@@ -62,30 +114,27 @@ function talentFields(row, chosenSkills) {
 
 function editorContent(roster, row, index) {
   const prices = availablePrices(roster, row.faction, row.unit);
-  const required = (requiredEquipment[row.unit] || []).map(
-    (key) => `${equipmentName(row.faction, key)} (+${prices[key]})`
-  );
   const ruleId = row.unit === 'warrior' ? 'weapons' : row.unit;
   const chosenSkills = new Set(
     roster.rows.filter((_, position) => position !== index).flatMap((other) => other.skills)
   );
   const showTalents = row.unit === 'chief' && !scenarioRules(roster).fields;
   return `<div class="dialog-header between">
-   <h3>${unitName(row, roster.faction)}</h3>${iconButton('x', 'Закрыть', 'id="close"')}
+   <div><h3>${unitName(row, roster.faction)}</h3><div class="fighter-summary small" aria-live="polite"></div></div>${iconButton('x', 'Закрыть', 'id="close"')}
   </div>
   <div class="config">
    <div class="small">Базовая стоимость · ${prices.base} зм　<a href="#${ruleId}">Правила</a></div>
-   ${required.length ? `<p class="notice">Обязательно · ${required.join(', ')}</p>` : ''}
+   ${row.unit === 'cart' ? '' : '<p class="small">Попадание по броне цели — ББ без брони, ЧБ частичная, ПБ полная. Выстрелы указаны с места, после движения до половины хода и дальше.</p>'}
    ${row.unit === 'healer' ? '<p>Без брони, импровизированное оружие.</p>' : ''}
    ${row.unit === 'cart' ? '<p>Одна повозка на армию. Не учитывается при расчёте долей войск.</p>' : ''}
-   ${canCombineWeapons(row) ? '<p>Бёк может сочетать копьё, саблю и составной лук.</p>' : ''}
+   ${canCombineWeapons(row) ? '<p>Бёк может сочетать копьё, саблю и составной лук. Без копья и сабли в бою использует импровизированное оружие.</p>' : ''}
    ${equipmentFields(row, prices)}
    ${showTalents ? talentFields(row, chosenSkills) : ''}
   </div>
   <div class="dialog-footer">
    <div id="error" class="editor-message" aria-live="polite"></div>
    <div class="between">
-    <label class="row">Кол-во <input id="qty" class="unit-quantity" type="number" min="1" step="1" value="${row.quantity}"></label>
+    <label class="row">Кол‑во <input aria-label="Количество бойцов" id="qty" class="unit-quantity" type="number" min="1" step="1" value="${row.quantity}"></label>
     <button id="apply" class="button primary"></button>
    </div>
   </div>`;
@@ -111,6 +160,7 @@ function editUnit(roster, row, onSave, index = -1) {
   const talentCount = modal.querySelector('#nSkills');
 
   function refresh() {
+    refreshEquipment(modal, candidate, row);
     const summary = assessRoster(candidate);
     if (talentCount) talentCount.textContent = `· ${row.skills.length} / 2`;
     const error = unitInputError(roster, row) || summary.errors[0];

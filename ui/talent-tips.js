@@ -1,3 +1,15 @@
+function positionTooltip(tooltip, label) {
+  const bounds = label.getBoundingClientRect();
+  const margin = 10;
+  const x = bounds.left + (bounds.width - tooltip.offsetWidth) / 2;
+  const y = bounds.top - tooltip.offsetHeight - margin;
+  const top = y >= margin ? y : bounds.bottom + margin;
+  tooltip.style.left =
+    Math.max(margin, Math.min(x, innerWidth - tooltip.offsetWidth - margin)) + 'px';
+  tooltip.style.top =
+    Math.max(margin, Math.min(top, innerHeight - tooltip.offsetHeight - margin)) + 'px';
+}
+
 function bindTalentTips(modal) {
   const tooltip = modal.querySelector('[role=tooltip]');
   const events = new AbortController();
@@ -15,15 +27,7 @@ function bindTalentTips(modal) {
     tooltip.querySelector('strong').textContent = talent.name;
     tooltip.querySelector('span').textContent = talentEffects[talent.name];
     tooltip.hidden = false;
-    const bounds = label.getBoundingClientRect();
-    const margin = 10;
-    const x = bounds.left + (bounds.width - tooltip.offsetWidth) / 2;
-    const y = bounds.top - tooltip.offsetHeight - margin;
-    const top = y >= margin ? y : bounds.bottom + margin;
-    tooltip.style.left =
-      Math.max(margin, Math.min(x, innerWidth - tooltip.offsetWidth - margin)) + 'px';
-    tooltip.style.top =
-      Math.max(margin, Math.min(top, innerHeight - tooltip.offsetHeight - margin)) + 'px';
+    positionTooltip(tooltip, label);
   }
 
   on(modal, 'close', () => events.abort());

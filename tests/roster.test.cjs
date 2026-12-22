@@ -4,6 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
+  combatProfile,
+  weaponProfile,
+  armyEffects,
+  pages,
   createRosterStore,
   compatibleRows,
   talents,
@@ -13,7 +17,6 @@ const {
   createRoster,
   rosterText,
   parseRoster,
-  generateRoster,
   availableTalents,
   unitProfiles,
   talentGroups,
@@ -25,7 +28,6 @@ const {
   factionOptions,
   changeRosterSetting,
   assessRoster,
-  minimumBudget,
   availablePrices,
   scenarioExtras,
 } = require('./load-app.cjs');
@@ -34,6 +36,17 @@ function roundtrip(roster) {
   const text = rosterText(roster);
   assert.deepEqual(parseRoster('\uFEFF' + text), roster);
   assert.deepEqual(parseRoster(text.replaceAll('\r', '')), roster);
+}
+
+function infantry(faction) {
+  return [createUnit(faction, 'chief'), { ...createUnit(faction, 'warrior'), quantity: 6 }];
+}
+
+function convoyRaiders(faction) {
+  return [
+    ...infantry(faction),
+    { ...createUnit(faction, 'warrior'), gear: ['horse'], quantity: 3 },
+  ];
 }
 
 test('У всех талантов есть подсказки и все они переносятся через TXT', () => {
@@ -56,7 +69,7 @@ test('Профили, сценарии и бюджеты', () => {
       for (let role = 0; role <= (scenario < 2 ? 0 : 1); role++) {
         if (scenario === 3 && faction !== ['sax', 'vik'][role]) continue;
         const roster = { faction, scenario, role, budget: 637 };
-        roundtrip({ ...roster, rows: generateRoster(roster) });
+        roundtrip({ ...roster, rows: infantry(faction) });
       }
     }
   }
@@ -125,13 +138,13 @@ test('Компендиум — все карты, ссылки, стороны, 
       assert.ok(factionOptions(roster)[roster.faction]);
       assert.equal(roster.budget, entry.budgets[role]);
       for (const faction of Object.keys(factionOptions(roster))) {
-        for (const budget of [roster.budget, minimumBudget({ ...roster, faction })]) {
-          const army = { ...roster, faction, budget };
-          army.rows = generateRoster(army);
-          assert.ok(army.rows, entry.title + ' / ' + faction + ' / ' + role + ' / ' + budget);
-          assert.ok(assessRoster(army).valid);
-          roundtrip(army);
-        }
+        const rows = entry.cavalryRaid && role === 0 ? convoyRaiders(faction) : infantry(faction);
+        const army = { ...roster, faction, rows };
+        const summary = assessRoster(army);
+        assert.ok(summary.valid, entry.title + ' / ' + faction + ' / ' + role);
+        roundtrip(army);
+        roundtrip({ ...army, budget: summary.total });
+        assert.ok(!assessRoster({ ...army, budget: summary.total - 1 }).valid);
       }
     }
   }
@@ -141,7 +154,10 @@ test('Запреты сценариев, пороги численности и 
   const roster = createRoster();
   changeRosterSetting(roster, 'scenario', 9);
   assert.ok(!factionOptions(roster).vik);
-  assert.ok(assessRoster({ ...roster, rows: generateRoster(roster) }).cavalry >= 3);
+  const raiders = convoyRaiders(roster.faction);
+  assert.ok(assessRoster({ ...roster, rows: raiders }).valid);
+  raiders.at(-1).quantity = 2;
+  assert.ok(!assessRoster({ ...roster, rows: raiders }).valid);
   changeRosterSetting(roster, 'scenario', 7);
   changeRosterSetting(roster, 'role', 1);
   assert.equal(roster.budget, 800);
@@ -317,4 +333,147 @@ test('При смене сценария остаются совместимые
   assert.deepEqual(compatibleRows(original, next), [foot]);
   assert.deepEqual(compatibleRows(original, { ...next, faction: 'vik' }), []);
   assert.deepEqual(original.rows, [foot, rider]);
+});
+
+const statValues = (stats) => stats.map((stat) => stat.value);
+
+test('Базовые попадания и дальности соответствуют таблицам книги', () => {
+  const row = createUnit('vik', 'warrior');
+  const army = armyEffects(createRoster());
+  for (const [page, keys] of [
+    [51, ['bare', 'knife', 'spear', 'hand', 'axe']],
+    [46, ['sling', 'darts', 'bow', 'crossbow']],
+  ]) {
+    const rows = pages[page].filter((line) => line.startsWith('|')).slice(1, -1);
+    assert.equal(rows.length, keys.length);
+    keys.forEach((key, index) => {
+      const columns = rows[index].split('|');
+      const weapon = weaponProfile(key, row, army);
+      assert.deepEqual(
+        statValues(weapon.hits),
+        columns.slice(-3).map((value) => parseInt(value, 10))
+      );
+      if (weapon.range) assert.equal(weapon.range.value, parseInt(columns[2], 10));
+    });
+  }
+});
+
+test('Личный талант, бонус сценария и общая дальность применяются к нужным бойцам', () => {
+  const chief = { ...createUnit('nor', 'chief'), skills: [2, 7] };
+  const archer = { ...createUnit('nor', 'warrior'), gear: ['shield', 'armour', 'hand', 'bow'] };
+  const roster = { ...createRoster(), faction: 'nor', scenario: 25, rows: [chief, archer] };
+  const army = armyEffects(roster);
+  const { health } = combatProfile(chief, army);
+  assert.equal(health.base, 3);
+  assert.equal(health.value, 5);
+  assert.deepEqual(
+    health.modifiers.map((change) => change.label),
+    ['Вильгельм Бастард', 'Природная Сила']
+  );
+  const profile = combatProfile(archer, army);
+  assert.equal(profile.health.value, 1);
+  assert.equal(profile.ranged[0].range.value, 22);
+  assert.deepEqual(statValues(profile.ranged[0].shots), [2, 1, 0]);
+  assert.equal(profile.melee[0].defence.target.value, 4);
+  assert.equal(profile.shootingDefence.target.value, 5);
+  assert.equal(profile.raisedShield.target.value, 3);
+  assert.equal(profile.afterShot.target.value, 5);
+});
+
+test('Русы с двумя клинками, грибы и численный перевес не меняют сохранённый состав', () => {
+  const chief = { ...createUnit('rus', 'chief'), gear: ['pair', 'flag'] };
+  const berserk = { ...createUnit('rus', 'berserk'), gear: ['pair'] };
+  const roster = { ...createRoster(), faction: 'rus', rows: [chief, berserk] };
+  const original = structuredClone(roster);
+  const army = armyEffects(roster);
+  const profile = combatProfile(chief, army, { outnumbered: true });
+  assert.equal(profile.attacks.value, 3);
+  assert.equal(profile.melee[0].defence.target.value, 9);
+  assert.equal(profile.shootingDefence.target.value, 8);
+  assert.equal(combatProfile(berserk, army).attacks.value, 2);
+  const frenzy = combatProfile(berserk, army, { mushrooms: true });
+  assert.equal(frenzy.attacks.value, 3);
+  assert.equal(frenzy.morale, null);
+  assert.equal(frenzy.melee[0].enemyDefence, null);
+  assert.deepEqual(original, roster);
+});
+
+test('Датский топор, щит, бронированные кони и спешивание', () => {
+  const army = armyEffects({
+    ...createRoster(),
+    rows: [{ ...createUnit('nor', 'chief'), skills: [20] }],
+  });
+  const warrior = { ...createUnit('nor', 'warrior'), gear: ['horse', 'axe', 'shield', 'armour'] };
+  const rider = combatProfile(warrior, army);
+  assert.equal(rider.movement.value, 12);
+  assert.equal(rider.horseDefence.value, 5);
+  assert.equal(rider.melee[0].defence.target.value, 5);
+  assert.equal(rider.shootingDefence.target.value, 4);
+  assert.equal(rider.raisedShield, null);
+  assert.deepEqual(statValues(rider.melee[0].hits), [3, 4, 4]);
+  assert.deepEqual(statValues(rider.melee[0].enemyDefence), [6, 5, 4]);
+  const foot = combatProfile(warrior, army, { dismounted: true });
+  assert.equal(foot.raisedShield.target.value, 3);
+  assert.deepEqual(statValues(foot.melee[0].hits), [2, 3, 3]);
+  assert.deepEqual(statValues(foot.melee[0].enemyDefence), [7, 6, 5]);
+  const cat = combatProfile(createUnit('byz', 'cat'), armyEffects(createRoster()));
+  assert.equal(cat.horseDefence.value, 4);
+  assert.equal(cat.melee.length, 2);
+});
+
+test('Сабля, мадьярская пехота и суммирование бонусов без потери источников', () => {
+  const row = { ...createUnit('mag', 'bek'), gear: ['hand', 'spear', 'composite', 'horse'] };
+  const army = armyEffects({
+    ...createRoster(),
+    rows: [{ ...createUnit('mag', 'chief'), skills: [11, 7] }],
+  });
+  const rider = combatProfile(row, army);
+  assert.deepEqual(statValues(rider.melee[0].hits), [3, 5, 5]);
+  assert.equal(rider.ranged[0].range.value, 32);
+  assert.equal(rider.ranged[0].blocked, false);
+  const foot = combatProfile(row, army, { dismounted: true, shieldOnly: true, cavalry: true });
+  assert.deepEqual(statValues(foot.melee[0].hits), [4, 5, 6]);
+  assert.deepEqual(statValues(foot.melee[1].hits), [4, 5, 5]);
+  assert.deepEqual(statValues(foot.ranged[0].hits), [3, 4, 4]);
+  assert.equal(foot.movement.value, 7);
+  assert.equal(foot.charge.value, 8);
+  assert.equal(foot.charge.modifiers.length, 2);
+  assert.equal(foot.melee[0].defence.target.value, 7);
+  assert.equal(foot.shootingDefence.target.value, 6);
+  assert.equal(foot.morale.value, 3);
+});
+
+test('Дротики со снабжением, пика и поправки талантов к броскам', () => {
+  const row = { ...createUnit('byz', 'warrior'), gear: ['pike'] };
+  const army = armyEffects({
+    ...createRoster(),
+    rows: [createUnit('fra', 'cart'), { ...createUnit('bre', 'chief'), skills: [8, 21] }],
+  });
+  const pike = combatProfile(row, army);
+  assert.equal(pike.shootingDefence.target.value, 7);
+  assert.equal(pike.melee[0].defence.target.value, 7);
+  assert.deepEqual(statValues(pike.melee[0].enemyDefence), [7, 6, 5]);
+  assert.equal(pike.retreat.value, 3);
+  assert.deepEqual(statValues(pike.fire), [5, 3]);
+  assert.deepEqual(statValues(weaponProfile('darts', row, army).shots), [2, 2, 2]);
+  assert.deepEqual(
+    statValues(weaponProfile('darts', row, armyEffects(createRoster())).shots),
+    [1, 1, 1]
+  );
+});
+
+test('Прежние TXT открываются и экспортируются с актуальными названиями оружия', () => {
+  const roster = {
+    ...createRoster(),
+    faction: 'rus',
+    rows: [
+      { ...createUnit('rus', 'chief'), gear: ['pair'] },
+      { ...createUnit('rus', 'warrior'), gear: ['hand'] },
+    ],
+  };
+  const text = rosterText(roster);
+  assert.match(text, /Два одноручных оружия/);
+  assert.match(text, /Одноручное оружие/);
+  const old = text.replaceAll('одноруч', 'руч').replaceAll('Одноруч', 'Руч');
+  assert.deepEqual(parseRoster(old), roster);
 });

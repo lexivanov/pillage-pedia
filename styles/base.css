@@ -195,10 +195,11 @@ label {
 select,
 .name-input,
 input[type='number'] {
+  --field-inset: 10px;
   background: var(--paper);
   color: var(--text);
   display: block;
-  padding: 0 10px;
+  padding: 0 var(--field-inset);
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -206,6 +207,21 @@ input[type='number'] {
   font-size: 16px;
   margin-top: 6px;
   font-weight: 400;
+}
+/* В режиме высокой контрастности оставляем системную стрелку. */
+@media (forced-colors: none) {
+  select:not([multiple]) {
+    appearance: none;
+    padding-right: calc(var(--field-inset) + 20px);
+    background-image:
+      linear-gradient(45deg, transparent 38%, currentColor 40% 60%, transparent 62%),
+      linear-gradient(-45deg, transparent 38%, currentColor 40% 60%, transparent 62%);
+    background-size: 6px 6px;
+    background-repeat: no-repeat;
+    background-position:
+      right calc(var(--field-inset) + 6px) center,
+      right var(--field-inset) center;
+  }
 }
 .button {
   display: flex;

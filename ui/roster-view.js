@@ -78,13 +78,6 @@ function renderRosterFields(roster) {
 `;
 }
 
-function renderFilters(roster) {
-  return `<div class="filters paper">
-   ${renderRosterFields(roster)}
-   <button class="button primary" id="generate">${icon('wand')}Автосборка</button>
- </div>`;
-}
-
 function renderUnitCard(roster, origin, unit) {
   const doubleCost =
     needsConanDouble(roster) && unit === 'chief' ? basePrices(roster.faction, 'warrior').base : 0;
@@ -132,13 +125,14 @@ function renderBuilderLayout(roster, origin) {
     </label>
     <span class="small" id="saveStatus" role="status"></span>
   </div>
-  ${renderFilters(roster)}
+  <div class="filters paper">${renderRosterFields(roster)}</div>
   <div class="roster-changes notice between" hidden>
     <span></span><button id="undoSettings">Отменить</button>
   </div>
   <div class="file-bar between">
    <div class="hint">${icon('info')}<div>${scenarioNote(roster)} <a href="#${ruleId}">Правила</a></div></div>
    <div class="file-actions row">
+    ${sheetLink(roster)}
     <button class="button" id="importRoster">${icon('upload')}Импорт .txt</button>
     <button class="button" id="exportRoster">${icon('download')}Экспорт .txt</button>
 
@@ -201,7 +195,7 @@ function renderRosterPreview(roster, summary, canUndo) {
   const entries = roster.rows.map((row, index) =>
     renderRosterEntry(row, index, roster.faction, summary.handlers)
   );
-  const empty = `<div class="empty">${icon('shield')}<h3>Отряд пока пуст</h3>Начните с вождя или используйте автосборку.</div>`;
+  const empty = `<div class="empty">${icon('shield')}<h3>Отряд пока пуст</h3>Выберите вождя и настройте его снаряжение.</div>`;
   const priests = priestCount(roster)
     ? `<div class="entry"><b>3 × Священник · 0 зм</b>
   <div class="small">По сценарию · ББ, импровизированное оружие</div></div>`
@@ -210,7 +204,7 @@ function renderRosterPreview(roster, summary, canUndo) {
     (line) => `<div class="entry small">${line}</div>`
   );
   return `<div class="between">
-   <h3>Мой отряд</h3>
+   <h3>Состав отряда</h3>
    <div class="actions">
     ${canUndo ? '<button class="small" id="undo">Отменить</button>' : ''}
     ${iconButton('copy', 'Скопировать ростер', 'id="copyList"')}

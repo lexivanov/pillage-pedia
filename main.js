@@ -31,15 +31,20 @@ function route() {
     history.replaceState(null, '', '#rosters');
   }
 
-  const rosterId = currentRoute().match(/^roster-(\d+)$/)?.[1];
+  const [, screen, rosterId] = currentRoute().match(/^(roster|sheet)-(\d+)$/) || [];
+  const showingSheet = screen === 'sheet';
   const roster = rosterId && rosterStore.get(Number(rosterId));
   if (rosterId && !roster) history.replaceState(null, '', '#rosters');
   const id = currentRoute();
   const building = id === 'rosters' || Boolean(roster);
   document.body.classList.toggle('building', building);
   selectElement('#rosterLibrary').hidden = id !== 'rosters';
-  selectElement('#builder').hidden = !roster;
-  if (!roster) selectElement('#builder').replaceChildren();
+  const sheet = selectElement('#rosterSheet');
+  sheet.hidden = !roster || !showingSheet;
+  if (sheet.hidden) sheet.replaceChildren();
+  const builder = selectElement('#builder');
+  builder.hidden = !roster || showingSheet;
+  if (builder.hidden) builder.replaceChildren();
   selectElement('#reader').hidden = building;
   selectElement('#rulesTab').classList.toggle('selected', !building && id !== 'saved');
   selectElement('#builderTab').classList.toggle('selected', building);
@@ -48,7 +53,8 @@ function route() {
   selectElement('h1').textContent = title;
   document.title = 'Pillagepedia — ' + (roster?.name || rules[id]?.title || title);
 
-  if (roster) openBuilder(roster);
+  if (roster && showingSheet) openRosterSheet(roster);
+  else if (roster) openBuilder(roster);
   else if (building) openLibrary(initialRoster);
   else openReader();
   window.scrollTo(0, 0);

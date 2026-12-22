@@ -1,0 +1,259 @@
+/* Переходы из каталога и конструктора */
+.sheet-link,
+.sheet-nav a {
+  text-decoration: none;
+}
+.sheet-link,
+.file-actions .sheet-link {
+  background: var(--wash);
+  color: var(--teal);
+  border: 1px solid var(--line);
+}
+.sheet-link:hover,
+.file-actions .sheet-link:hover {
+  border-color: var(--teal);
+}
+.roster-card .sheet-link {
+  margin: 0 16px 12px;
+  font-size: 14px;
+}
+.file-actions {
+  flex-wrap: wrap;
+}
+.roster-preview > .between:first-child {
+  flex-wrap: wrap;
+}
+.sheet-nav {
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.sheet-nav .primary:hover {
+  color: white;
+}
+.sheet-header {
+  padding: 20px 24px;
+  margin-bottom: 26px;
+  overflow-wrap: anywhere;
+}
+.sheet-header h2 {
+  margin-bottom: 4px;
+}
+.sheet-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  color: var(--teal);
+  margin-top: 12px;
+  font-size: 15px;
+}
+.army-notes {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--stroke);
+  font-size: 15px;
+}
+.army-notes details {
+  margin-top: 8px;
+}
+.army-notes details > :is(div, p) {
+  margin: 6px 0;
+}
+#rosterSheet .title {
+  margin-bottom: 4px;
+}
+.sheet-help {
+  margin-bottom: 18px;
+}
+.sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  align-items: start;
+  gap: 20px;
+}
+.fighter-card {
+  min-width: 0;
+  padding: 20px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.fighter-card > .between > strong {
+  color: var(--accent);
+  white-space: nowrap;
+}
+.fighter-card > .small {
+  margin-top: 4px;
+}
+.combat-options {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.combat-options .combat-option {
+  display: flex;
+}
+.combat-option {
+  display: inline-flex;
+  gap: 8px;
+  min-height: 40px;
+  align-items: center;
+  cursor: pointer;
+  color: var(--teal);
+}
+.combat-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--button-bg);
+}
+.combat-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: 9px;
+  margin: 14px 0 0;
+  padding: 14px 6px;
+  background: var(--wash);
+  gap: 12px 0;
+  text-align: center;
+}
+.combat-stats dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.combat-stats dd {
+  color: var(--green);
+  margin: 2px 0 0;
+  font-weight: 650;
+}
+.weapon-block {
+  margin-top: 18px;
+}
+.weapon-block h4 {
+  color: var(--green);
+  font-size: 16px;
+}
+.weapon-block h4 .icon {
+  color: var(--accent);
+  margin-right: 4px;
+}
+.weapon-block strong {
+  white-space: nowrap;
+}
+.weapon-block table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 6px 0;
+  text-align: center;
+}
+.weapon-block :is(td, th) {
+  padding: 6px;
+  border-bottom: 1px solid var(--stroke);
+}
+.weapon-block th:first-child {
+  text-align: left;
+  width: 46%;
+}
+.weapon-block thead {
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--green);
+}
+.weapon-block tbody th {
+  font-weight: 400;
+  font-size: 14px;
+}
+.weapon-block td {
+  font-weight: 650;
+  width: 18%;
+}
+.weapon-block p,
+.fighter-body p {
+  margin-top: 7px;
+  line-height: 1.48;
+}
+.weapon-block p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.abilities:not(:empty) {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 6px;
+}
+.abilities b {
+  color: var(--green);
+}
+.modified-stat {
+  color: #087039;
+  font-weight: 750;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+  min-width: 26px;
+  min-height: 26px;
+  cursor: help;
+  border-radius: 4px;
+}
+.modified-stat:hover,
+.modified-stat:focus {
+  background: #3bae6021;
+}
+.dark .modified-stat {
+  color: #88e6a6;
+}
+#statTip {
+  white-space: pre-line;
+  width: max-content;
+  max-width: min(350px, calc(100vw - 20px));
+}
+@media (max-width: 980px) {
+  .file-bar {
+    flex-wrap: wrap;
+  }
+  .file-actions {
+    width: 100%;
+  }
+}
+@media (max-width: 540px) {
+  .file-actions .button.sheet-link {
+    flex-basis: 100%;
+  }
+  .fighter-card,
+  .sheet-header {
+    padding: 14px;
+  }
+  .sheet-grid {
+    gap: 14px;
+  }
+  .combat-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .sheet-nav a {
+    font-size: 14px;
+  }
+  .fighter-card h3 {
+    font-size: 21px;
+  }
+  .fighter-card > .between {
+    flex-wrap: wrap;
+  }
+  .weapon-block :is(th, td) {
+    padding: 6px 2px;
+  }
+}
+@media print {
+  .sheet-nav,
+  .site-header,
+  .hero,
+  footer,
+  .sheet-help,
+  #statTip {
+    display: none !important;
+  }
+  .fighter-card {
+    break-inside: avoid;
+  }
+  .sheet-grid {
+    display: block;
+  }
+  .fighter-card {
+    margin-bottom: 1em;
+  }
+}

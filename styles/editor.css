@@ -119,3 +119,124 @@ input.unit-quantity {
 .skill:hover {
   background: var(--wash);
 }
+
+.unit-editor:has(.fighter-summary) {
+  width: min(770px, 96vw);
+  scroll-padding-block: 100px 130px;
+}
+.fighter-summary {
+  margin-top: 5px;
+  color: var(--teal);
+  font-weight: 600;
+}
+.config fieldset {
+  min-width: 0;
+}
+.gear-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.gear-card {
+  position: relative;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  line-height: 1.4;
+  padding: 12px;
+}
+label.gear-card {
+  box-shadow: 0 2px 0 var(--line);
+  transition:
+    background-color 120ms,
+    box-shadow 120ms;
+}
+.gear-card input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.gear-card:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.gear-title,
+.gear-values {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gear-title {
+  color: var(--green);
+  font-size: 15px;
+}
+.gear-title small {
+  color: var(--accent);
+  font-weight: 650;
+}
+.gear-title .icon {
+  border-radius: 5px;
+  border: 1px solid var(--muted);
+  color: transparent;
+  width: 18px;
+  height: 18px;
+}
+.gear-info {
+  display: block;
+  font-size: 14px;
+  margin-top: 6px;
+}
+.gear-values {
+  color: var(--teal);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 5px;
+}
+label.gear-card:hover {
+  border-color: var(--teal);
+}
+.gear-card:has(:checked),
+label.gear-card:active {
+  border-color: var(--teal);
+  background: var(--wash);
+  box-shadow:
+    inset 0 0 0 1px var(--teal),
+    inset 0 3px 6px #12362f16;
+}
+.gear-card:has(:checked) .icon {
+  color: white;
+  border-color: var(--button-bg);
+  background: var(--button-bg);
+}
+@media (forced-colors: active) {
+  .gear-card input {
+    opacity: 1;
+    width: 18px;
+    height: 18px;
+    inset: 12px;
+  }
+  .gear-card .icon {
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 380px) {
+  .unit-editor .dialog-footer {
+    padding-inline: 9px;
+  }
+  .unit-editor #apply {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .gear-title b {
+    overflow-wrap: anywhere;
+  }
+}

@@ -17,7 +17,7 @@ function createBuilder(store) {
 
   function renderPreview() {
     const summary = assessRoster(roster);
-    selectElement('#view').textContent = `Ростер · ${summary.total} / ${roster.budget}`;
+    selectElement('#view').textContent = `Состав · ${summary.total} / ${roster.budget}`;
     selectElement('#preview').innerHTML = renderRosterPreview(roster, summary, Boolean(undo));
     const notice = container.querySelector('.roster-changes');
     notice.hidden = !removedCount;
@@ -81,17 +81,6 @@ function createBuilder(store) {
     undo = () => ({ ...roster, rows: previousRows });
     renderPreview();
     return true;
-  }
-
-  function generate() {
-    const rows = generateRoster(roster);
-    if (!rows)
-      return notify(
-        `Недостаточно золота для обязательного состава. Нужно хотя бы ${minimumBudget(roster)} зм.`
-      );
-    if (!replaceRows(rows)) return;
-    showPreview(true);
-    notify('Отряд собран');
   }
 
   container.addEventListener('input', ({ target }) => {
@@ -159,8 +148,6 @@ function createBuilder(store) {
         return selectElement('#rosterFile').click();
       case 'exportRoster':
         return downloadRoster(roster);
-      case 'generate':
-        return generate();
       case 'choose':
         return showPreview(false);
       case 'view':

@@ -66,6 +66,9 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .filters:not(:has(.role-field)) .scenario-field {
+    grid-column: 1/-1;
+  }
   .hero .wrap {
     height: 230px;
   }
@@ -246,11 +249,11 @@
   .unit strong {
     font-size: 15px;
   }
-  .filters:has(.role-field) .faction-field,
-  .filters .role-field {
-    grid-column: 1/-1;
+  .filters {
+    grid-template-columns: minmax(0, 1fr) 110px;
   }
-  .filters:has(.role-field) .scenario-field {
+  .filters .scenario-field,
+  .filters .role-field {
     grid-column: 1/-1;
   }
   .button {
@@ -311,10 +314,6 @@
   .title {
     justify-content: space-between;
   }
-  .filters .scenario-field,
-  .filters .faction-field {
-    grid-column: 1/-1;
-  }
   .notice {
     padding: 12px;
   }
@@ -335,8 +334,8 @@
   .actions .square {
     width: 28px;
   }
-  .filters .button .icon {
-    display: none;
+  .filters {
+    grid-template-columns: 1fr;
   }
   .unit {
     padding: 13px;

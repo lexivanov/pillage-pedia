@@ -9,10 +9,11 @@ const scripts = Array.from(
 );
 const expose = `
   return {
+    combatProfile, weaponProfile, armyEffects, pages,
     createRosterStore, compatibleRows, talents, talentEffects, factionNames, createUnit, createRoster,
-    rosterText, parseRoster, generateRoster, availableTalents, unitProfiles, talentGroups,
+    rosterText, parseRoster, availableTalents, unitProfiles, talentGroups,
     rules, sections, compendium, scenarioBook, scenarios, factionOptions, changeRosterSetting,
-    assessRoster, minimumBudget, availablePrices, scenarioExtras
+    assessRoster, availablePrices, scenarioExtras
   };
 `;
 module.exports = compileFunction(scripts.join('\n') + '\n' + expose)();

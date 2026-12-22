@@ -21,6 +21,7 @@ function rosterCard(roster) {
       <strong class="row ${total > budget ? 'danger' : ''}">${icon('coins')}${total} / ${budget} зм</strong>
     </div>
   </a>
+  ${sheetLink(roster)}
   <div class="between roster-actions">
    <span class="row small">${icon(valid ? 'check' : 'edit')}${valid ? 'Готов' : 'Черновик'}</span>
    <button class="row duplicate" data-duplicate="${id}">${icon('copy')}Копировать</button>

@@ -110,7 +110,9 @@ function parseEquipment(description, roster, row, check) {
   const prices = availablePrices(roster, unitFaction, unit);
   const items = description === '—' ? [] : description.split(',').map((part) => part.trim());
   let hasKnife = false;
-  for (const item of items) {
+  for (const original of items) {
+    // В старых TXT нет приставки «одно» у двух названий оружия.
+    const item = original.replace(/^(два )?(ручн(?:ое|ых) оружи[ея])$/i, '$1одно$2');
     const key = Object.keys(equipment).find(
       (key) => key in prices && sameName(equipmentName(unitFaction, key), item)
     );
