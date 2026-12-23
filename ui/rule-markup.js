@@ -9,6 +9,10 @@ function priceTable(id) {
   );
   return [
     '#Цены в золотых монетах',
+    ...(id === 'oldpict'
+      ? ['Кольчуга за 0 зм доступна только по правилу «Расхитители каструмов».']
+      : []),
+    ...(id === 'hun' ? ['Лассо бесплатно для воина и вождя верхом.'] : []),
     '|Профиль|' + profileIds.map((key) => units[key]).join('|'),
     ...columns.map(
       (key) =>
@@ -30,6 +34,7 @@ for (const article of Object.values(rules)) {
 // печатная нумерация начинается с третьего листа.
 const ruleSources = {
   core: { file: 'Pillage_rus.pdf', label: '' },
+  r: { file: 'Pillage_Padenie_Rima.pdf', label: 'Падение Рима · ' },
   e: { file: 'Pillage_Vostok.pdf', label: 'Восток · ' },
   s: { file: 'Pillage_Ovtsy_i_Uli.pdf', label: 'Овцы и ульи · ' },
   c: { file: 'Pillage_Compendium_Scenarios_V1_3_EN.pdf', label: 'Компендиум · ' },

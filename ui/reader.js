@@ -31,9 +31,13 @@ function createReader() {
     <a target="_blank" href="rules_source/Pillage_FAQ_rus.pdf#page=${faqPage}">FAQ 2026 · стр. ${faqPage}</a> ${correction}
   </div>`
       : '';
+    const pricesSource = romeFactions[id]
+      ? '<p>Таблица цен · ' + sourceLink(article.end) + '</p>'
+      : '';
     const content = faqMode
       ? `<a href="#${id}">К правилу «${title}» →</a>`
       : renderParagraphs(body) +
+        pricesSource +
         `<div class="related">${icon('link')}${links.map(relatedLink).join('')}</div>`;
     const toggleAttrs = `data-open="${id}" aria-expanded="${open}"`;
     const bookmarkAttrs = `data-save="${id}" aria-pressed="${bookmarks.has(id)}"`;

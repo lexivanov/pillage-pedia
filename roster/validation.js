@@ -6,6 +6,9 @@ function assessRoster(roster) {
   let fighters = 0,
     cavalry = 0,
     shooters = 0,
+    exemptRiders = 0,
+    exemptArchers = 0,
+    mailCount = 0,
     mercenaries = 0,
     chiefs = 0,
     flags = 0,
@@ -35,8 +38,16 @@ function assessRoster(roster) {
     fighters += quantity;
     if (row.faction !== faction) mercenaries += quantity;
     if (row.unit === 'chief') chiefs += quantity;
-    if (row.gear.includes('horse')) cavalry += quantity;
-    else if (hasRangedWeapon(row)) shooters += quantity;
+    if (row.faction === 'oldpict' && row.unit === 'warrior' && row.gear.includes('armour'))
+      mailCount += quantity;
+    // Особые правила федератов не снимают ограничений с самих римлян.
+    if (row.gear.includes('horse')) {
+      cavalry += quantity;
+      if (faction === 'rom' && ['hun', 'mag'].includes(row.faction)) exemptRiders += quantity;
+    } else if (hasRangedWeapon(row)) {
+      shooters += quantity;
+      if (faction === 'rom' && row.faction === 'mag') exemptArchers += quantity;
+    }
     if (row.gear.includes('flag')) flags += quantity;
     if (row.gear.includes('horn')) horns += quantity;
     for (const talentId of row.skills) {
@@ -47,16 +58,40 @@ function assessRoster(roster) {
     const problem = equipmentError(row);
     if (problem) errors.push(problem);
   }
+  if (faction === 'rom') {
+    const ally = federateOrigin(roster);
+    if (ally && !hasFederates(roster))
+      errors.push('Для союзных войск нужен римский вождь с талантом «Федераты».');
+    if (
+      rows.some(
+        (row) =>
+          row.faction !== faction &&
+          (row.faction !== ally || !canHire(faction, row.faction, row.unit))
+      )
+    )
+      errors.push('Римлянам доступна одна союзная фракция без чужих вождей.');
+  }
+  if (mailCount > chiefs * 2)
+    warnings.push(
+      'Пиктам доступны две бесплатные кольчуги на вождя. Выдано ' +
+        mailCount +
+        ' из ' +
+        chiefs * 2 +
+        '.'
+    );
   const maxChiefs = Math.max(1, Math.floor(fighters / 20));
   const maxCavalry = forbidsCavalry(roster)
     ? 0
-    : faction === 'mag'
+    : ['mag', 'hun'].includes(faction)
       ? fighters
-      : Math.ceil(fighters / 4);
+      : Math.min(fighters, Math.ceil(fighters / 4) + exemptRiders);
   const maxShooters =
-    faction === 'mag' ? fighters : Math.ceil(fighters / (faction === 'wal' ? 2 : 4));
+    faction === 'mag'
+      ? fighters
+      : Math.min(fighters, Math.ceil(fighters / (faction === 'wal' ? 2 : 4)) + exemptArchers);
   if (total > roster.budget) errors.push(`Бюджет превышен на ${total - roster.budget} зм.`);
-  if (!chiefs) warnings.push('Добавьте вождя.');
+  if (!chiefs && faction !== 'oldsax') warnings.push('Добавьте вождя.');
+  if (!fighters && faction === 'oldsax') warnings.push('Добавьте бойцов.');
   if (chiefs > maxChiefs)
     warnings.push(
       `Вождей: ${chiefs} из ${maxChiefs}. По одному на каждые полные 20 бойцов, минимум один.`
@@ -79,7 +114,8 @@ function assessRoster(roster) {
     warnings.push('У стола должны быть вождь и два воина.');
   if (scenario.haul && roster.role && fighters < 6)
     warnings.push('Для волока драккара нужно 6 фигур.');
-  if (mercenaries > fighters / 2) warnings.push('Наёмники могут составлять до 50% войска.');
+  if (faction === 'byz' && mercenaries > fighters / 2)
+    warnings.push('Наёмники могут составлять до 50% войска.');
   if (flags > 1 || horns > 1 || carts > 1)
     errors.push('В армии допустимо по одному знамени, боевому рогу и повозке.');
   if (skills.has(DOG_TRAINER_ID) && !handlers)
@@ -91,6 +127,7 @@ function assessRoster(roster) {
     cavalry,
     shooters,
     mercenaries,
+    mailCount,
     maxCavalry,
     maxShooters,
     errors,

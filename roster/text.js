@@ -21,6 +21,7 @@ function rosterText(roster) {
   }
   if (priestCount(roster)) lines.push(priestLine);
   for (const line of scenarioExtras(roster, summary)) lines.push('По сценарию: ' + line);
+  for (const line of factionExtras(roster)) lines.push('По фракции: ' + line);
   lines.push('', `Итого: ${summary.total} зм`, '');
   return lines.join('\r\n');
 }
@@ -68,9 +69,10 @@ function parseRoster(text) {
     /^Итого:\s*\d+\s*зм$/.test(lines.pop()),
     'Нет итоговой строки. Проверьте, что файл записан целиком.'
   );
-  if (priestCount(roster) && lines.at(-1) === priestLine) lines.pop();
   // Дополнительные фигуры и предметы пересчитываются по составу отряда.
+  if (lines.at(-1) === 'По фракции: ' + saxonIdol) lines.pop();
   if (scenarioBook[scenario]) while (lines.at(-1)?.startsWith('По сценарию: ')) lines.pop();
+  if (priestCount(roster) && lines.at(-1) === priestLine) lines.pop();
   for (const line of lines.slice(position)) {
     roster.rows.push(parseRosterRow(line, roster));
   }
@@ -133,13 +135,13 @@ function parseEquipment(description, roster, row, check) {
   }
   check(row.skills.length <= 2, 'Допустимо не более двух талантов.');
   check(
-    (requiredEquipment[unit] || []).every((key) => row.gear.includes(key)),
+    requiredGear(unitFaction, unit).every((key) => row.gear.includes(key)),
     'Отсутствует обязательное снаряжение.'
   );
   const melee = row.gear.filter((key) => meleeWeapons.includes(key)).length;
   check(!hasKnife || !melee, 'Указано лишнее импровизированное оружие.');
   check(
-    melee <= 1 || requiredEquipment[unit] || canCombineWeapons(row),
+    melee <= 1 || requiredGear(unitFaction, unit).length || canCombineWeapons(row),
     'Несколько видов оружия ближнего боя.'
   );
   check(

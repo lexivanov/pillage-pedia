@@ -23,16 +23,9 @@ function fighterStats(profile, row) {
   </dl>`;
 }
 
-function hitRow(label, hits, modifierValue = 0) {
+function hitRow(label, hits, ...changes) {
   const cells = hits.map((hit) => {
-    const adjusted =
-      modifierValue === 0
-        ? hit
-        : rollTarget(
-            hit.base,
-            ...hit.modifiers,
-            modifier(modifierValue < 0 ? 'Бонус за рывок' : 'Дальняя дистанция', modifierValue)
-          );
+    const adjusted = changes.length ? rollTarget(hit.base, ...hit.modifiers, ...changes) : hit;
     return `<td>${statValue(adjusted, threshold)}</td>`;
   });
   return `<tr><th scope="row">${label}</th>${cells.join('')}</tr>`;
@@ -46,13 +39,30 @@ function renderWeapon(weapon, row, profile) {
     explanation = '';
   if (isRanged) {
     const half = inches(range.value / 2);
-    rows = hitRow('До ' + half, hits) + hitRow('Свыше ' + half, hits, 1);
-    const dice = shots.map((stat) => statValue(stat)).join(' / ');
-    explanation = `<p>${blocked ? '<b>Стрельба только после спешивания.</b> ' : ''}Выстрелы <b>${dice}</b> — с места / до половины движения / дальше. По 1d6 в одну цель.</p>`;
-    if (weapon.supplied) explanation += '<p>Без снабжения — 1 / 1 / 1.</p>';
+    rows = weapon.noRangePenalty
+      ? hitRow(weapon.timing || 'Любая дистанция', hits)
+      : hitRow('До ' + half, hits) +
+        hitRow('Свыше ' + half, hits, modifier('Дальняя дистанция', 1));
+    if (weapon.timing)
+      explanation = `<p><b>${weapon.timing} · 1d6.</b> ${blocked ? 'Только после спешивания.' : ''}</p>`;
+    else {
+      const dice = shots.map((stat) => statValue(stat)).join(' / ');
+      explanation = `<p>${blocked ? '<b>Стрельба только после спешивания.</b> ' : ''}Выстрелы <b>${dice}</b> — с места / до половины движения / дальше. По 1d6 в одну цель.</p>`;
+      if (weapon.supplied) explanation += '<p>Без снабжения — 1 / 1 / 1.</p>';
+    }
   } else {
-    rows = hitRow('В бою', hits);
-    if (row.unit !== 'merchant') rows += hitRow('С бонусом рывка', hits, -1);
+    const chargeBonus = modifier('Бонус за рывок', -1);
+    rows = hitRow(weapon.key === 'kontos' ? 'Рывок без бонуса' : 'В бою', hits);
+    const afterKontos = weapon.key === 'hand' && profile.mounted && row.gear.includes('kontos');
+    if (row.unit !== 'merchant' && !afterKontos)
+      rows += hitRow('С бонусом рывка', hits, chargeBonus);
+    if (profile.equites)
+      rows += hitRow(
+        'С бонусом от 6″',
+        hits,
+        chargeBonus,
+        talentModifier(romeTalentIds.equites, -1)
+      );
 
     if (melee.length > 1)
       explanation += `<p>Своя защита с этим оружием <b>${defenceText(weapon.defence)}</b></p>`;
@@ -60,6 +70,14 @@ function renderWeapon(weapon, row, profile) {
   rows += weapon.enemyDefence
     ? hitRow('Защита цели', weapon.enemyDefence)
     : '<tr><th scope="row">Защита цели</th><td colspan="3">Нет броска</td></tr>';
+  if (weapon.key === 'kontos') {
+    rows += hitRow(
+      'Защита соседей',
+      armourClasses.map((_, i) => rollTarget(6 - i))
+    );
+    explanation +=
+      '<p>После удара бросьте по 1d6 за каждую другую фигуру в контакте с вами или целью, включая союзников. Каждую проверяйте один раз, без штрафа контоса и бонуса за рывок по основной цели.</p>';
+  }
   const label = isRanged ? statValue(range, inches) : statValue(attacks) + 'd6';
   return `<section class="weapon-block">
     <div class="between"><h4>${icon(isRanged ? 'bow' : 'swords')} ${name}</h4><strong>${label}</strong></div>
@@ -99,10 +117,17 @@ function fighterAbilities(row, profile, army) {
       'Лечение',
       'В момент ранения союзника в контакте бросьте 1d6. На 5+ отмените ранение. Одна попытка на цель за ход. Нельзя лечить верхом и в бою.'
     );
-  if (unit === 'cat')
+  if (unit === 'cat' && faction === 'byz')
     add(
       'Катафракт',
       'Выберите копьё или одноручное оружие в начале боя. Сменить его можно только после боя.'
+    );
+  if (unit === 'cat' && faction !== 'byz')
+    add(
+      'Катафракт',
+      mounted
+        ? 'При рывке бейте контосом. После первого удара до следующего рывка используйте одноручное оружие.'
+        : 'Пешком сражается только одноручным оружием.'
     );
   if (canCombineWeapons(row))
     add('Бёк', 'Выберите оружие в начале боя. Можно сменить его даже во время схватки.');
@@ -118,10 +143,13 @@ function fighterAbilities(row, profile, army) {
     );
   if (unit === 'merchant') add('Торговец', 'Может отвечать на атаки, но не совершает рывков.');
   if (mounted) {
-    add(
-      'Препятствие',
-      `Бросьте 1d6. Продолжайте движение на ${statValue(profile.obstacle, threshold)}. ${army.skills.has(3) ? 'На 1 остановитесь перед препятствием, на 2 сразу за ним. Штрафа к движению нет.' : 'На 1 падение, на 2 остановка перед препятствием, на 3 сразу за ним. Пересечение стоит 2″ движения.'}`
-    );
+    if (army.skills.has(romeTalentIds.steppe))
+      add('Степная подвижность', 'Автоматически преодолеваете препятствия.');
+    else
+      add(
+        'Препятствие',
+        `Бросьте 1d6. Продолжайте движение на ${statValue(profile.obstacle, threshold)}. ${army.skills.has(3) ? 'На 1 остановитесь перед препятствием, на 2 сразу за ним. Штрафа к движению нет.' : 'На 1 падение, на 2 остановка перед препятствием, на 3 сразу за ним. Пересечение стоит 2″ движения.'}`
+      );
     add(
       'Конь',
       `1 ОЗ · ${statValue(horseArmour, armourName)} · защита ${statValue(horseDefence, threshold)}. Перед каждой атакой по паре бросьте 1d6. На 1–3 цель конь, на 4–6 всадник. При гибели коня всадник становится пешим и получает удар импровизированным оружием без защиты.`
@@ -136,10 +164,10 @@ function fighterAbilities(row, profile, army) {
       'Поднять щит',
       `Защита ${defenceText(raisedShield)} против всех врагов вместо атак. Объявите до броска на попадание. В стене щитов нельзя.`
     );
-    if (!['cel', 'pict', 'bre'].includes(faction) && !ranged.length)
+    if (!['cel', 'pict', 'bre', 'oldsax'].includes(faction) && !ranged.length)
       add(
         'Стена щитов',
-        `От ${statValue(army.wallSize)} пеших со щитами. Передняя шеренга получает +1 к защите в бою и от стрельбы. При атаке с тыла −1 к защите.`
+        `От ${statValue(army.wallSize)} пеших со щитами. Передняя шеренга получает +${army.skills.has(romeTalentIds.legionWall) ? 2 : 1} к защите в бою и от стрельбы. При атаке с тыла −1 к защите.`
       );
   }
   if (faction === 'rus' && gear.includes('spear') && !mounted)
@@ -158,8 +186,8 @@ function fighterAbilities(row, profile, army) {
     );
   }
   for (const key of ['flag', 'horn'])
-    if (gear.includes(key)) add(equipment[key], equipmentEffects[key]);
-  if (ranged.length && !ranged[0].blocked) {
+    if (gear.includes(key)) add(equipment[key], equipmentEffect(key, row, army));
+  if (ranged.length && !ranged[0].blocked && !ranged[0].timing && !ranged[0].throwingHasta) {
     add(
       'Выстрел в упор',
       `Если ещё не двигались, в ответ на рывок один выстрел с −1 к попаданию. В последующем бою без щита и одноручного оружия (защита ${defenceText(afterShot)}, импровизированное оружие 5+ / 6 / 6). До конца хода нельзя двигаться и стрелять.`
@@ -180,6 +208,57 @@ function fighterAbilities(row, profile, army) {
       'Поджог',
       `Первая попытка на ${statValue(fire[0], threshold)}, с факелом на ${statValue(fire[1], threshold)}.`
     );
+  if (gear.includes('plumbata') && !mounted)
+    add(
+      'После выстрела в упор',
+      `До конца хода нельзя двигаться и стрелять. В последующем бою без щита и одноручного оружия, защита ${defenceText(afterShot)}, попадание 5+ / 6 / 6.`
+    );
+  if (profile.shieldBash)
+    add(
+      'Удар щитом',
+      `Дополнительно 1d6 как импровизированным оружием на ${profile.shieldBash.hits.map((hit) => statValue(hit, threshold)).join(' / ')}. Подняв щит вместо атак, бить нельзя.`
+    );
+  if (
+    army.skills.has(romeTalentIds.seax) &&
+    (profile.shieldBash || profile.melee.some((weapon) => weapon.key === 'knife') || ranged.length)
+  )
+    add(
+      'Скрамасакс',
+      'Переброс промахов импровизированным оружием. Каждый кубик можно перебросить только один раз.'
+    );
+  if (faction === 'mer' && !mounted)
+    add('Эксперты по местности', 'Леса и болота без штрафа к движению. К плаванию +2.');
+  if (faction === 'rom')
+    add(
+      'Смерть лжеимператору',
+      'Против другой римской армии можно перебрасывать любые броски на попадание по её вождям.'
+    );
+  if (faction === 'oldsax')
+    add(
+      'Мореходы',
+      'На корабле всегда есть бонус за рывок, даже через препятствия. Ход корабля 25″. В болотах нет штрафа к движению. Стена щитов недоступна.'
+    );
+  if (faction === 'vis')
+    add(
+      'Защитить добычу!',
+      'В контакте с врагом, если несёте добычу или касаетесь её, перебрасывайте неудачную защиту в ближнем бою.'
+    );
+  if (faction === 'oldpict')
+    add(
+      'Татуировки и горная засада',
+      'Перебрасывайте проваленные проверки духа. В скалистой местности пикт не может быть целью стрельбы и игнорирует штраф к движению.'
+    );
+  if (faction === 'hun' && mounted) {
+    if (hasLasso(row))
+      add(
+        'Лассо',
+        'Отыграйте атаки всадника первым. На 6 при попадании в ближнем бою отмените атаку противника.'
+      );
+    add(
+      'Конный поджигатель',
+      `Можно подбирать факелы. Поджигать верхом можно только с факелом, первая попытка на ${statValue(fire[1], threshold)}.`
+    );
+  }
   for (const id of skills) {
     const name = talents[id].name;
     add(name, id === 2 ? 'Владелец получает +1 ОЗ.' : talentEffects[name]);
@@ -213,7 +292,7 @@ function fighterBody(row, army, options) {
   if (row.unit === 'cart')
     return `<dl class="combat-stats">
     ${sheetStat('Здоровье', '2 ОЗ')}${sheetStat('Броня', 'ПБ')}${sheetStat('Защита', 'Нет')}${sheetStat('Движение', '6″')}
-    </dl>${ability('Снабжение', 'Два выстрела дротиками вместо одного. Бонус пропадает при уничтожении повозки или если у вола враг без дружественных фигур рядом.')}
+    </dl>${ability('Снабжение', 'Два выстрела дротиками или ангонами вместо одного. Бонус пропадает при уничтожении повозки или если у вола враг без дружественных фигур рядом.')}
     ${ability('Перемещение', 'Как конница, только при контакте вола с союзным пехотинцем. Повозку можно поджечь или разломать. Враг в контакте в конце игры получает 6 добычи.')}`;
   const profile = combatProfile(row, army, options);
   const activeRow = options.dismounted
@@ -245,7 +324,12 @@ function fighterCard({ row, name, price }, index, army) {
       ${toggle('support', 'Копейщик поддерживает цель')}
       ${toggle('outnumbered', 'Один против нескольких')}
       ${row.skills.includes(17) ? toggle('vikings', 'Против викингов') : ''}
-      ${row.faction === 'mag' && row.gear.includes('hand') ? toggle('shieldOnly', 'ЧБ цели только от щита') : ''}
+      ${row.faction === 'oldsax' ? toggle('marsh', 'Бой в болоте') : ''}
+      ${row.faction === 'mer' && row.unit !== 'chief' && army.merovingianChief ? toggle('woundedChief', 'Аура вождя не действует') : ''}
+      ${row.faction === 'rom' && row.unit !== 'chief' ? toggle('unpaid', 'Первая проверка после гибели вождя') : ''}
+      ${army.skills.has(romeTalentIds.cry) ? toggle('cry', 'Боевой клич в этой фазе') : ''}
+      ${army.cornu ? toggle('cornu', 'В пределах 6″ от корну') : ''}
+      ${row.gear.includes('angon') || (row.faction === 'mag' && row.gear.includes('hand')) ? toggle('shieldOnly', 'ЧБ цели только от щита') : ''}
     </details>`
     }
     ${row.gear.includes('horse') ? toggle('dismounted', 'Спешился') : ''}
@@ -255,11 +339,17 @@ function fighterCard({ row, name, price }, index, army) {
 }
 
 function armyNotes(roster, army, summary) {
-  const extras = scenarioExtras(roster, summary);
+  const extras = rosterExtras(roster, summary);
   const effects = [];
-  if (army.cart) effects.push('Пока действует повозка, у метателей дротиков два выстрела.');
+  for (const faction of new Set(roster.rows.map((row) => row.faction))) {
+    if (faction !== roster.faction) effects.push(traits[factionProfileKey(faction)]);
+    if (romeFactions[faction])
+      effects.push(`<a href="#${faction}">${factionNames[faction]} · особые правила</a>`);
+  }
+  if (army.cart) effects.push('Пока действует повозка, два выстрела дротиками или ангонами.');
   for (const key of ['flag', 'horn']) {
-    if (roster.rows.some((row) => row.gear.includes(key))) effects.push(equipmentEffects[key]);
+    const carrier = roster.rows.find((row) => row.gear.includes(key));
+    if (carrier) effects.push(equipmentEffect(key, carrier, army));
   }
   for (const id of army.skills) {
     if ([2, 12, 13, 14, 17, 19].includes(id)) continue;
@@ -273,9 +363,9 @@ function armyNotes(roster, army, summary) {
     <details><summary>Памятка по броскам</summary>
       ${ability('Броня цели', 'ББ — без брони, ЧБ — частичная, ПБ — полная. Бросайте 1d6 за атаку или выстрел и 1d6 на защиту за каждое попадание. Неудача защиты стоит 1 ОЗ.')}
       ${ability('Пороги', 'Единица всегда провал. Для 7+ нужна 6, затем 4+. Для 8+ нужна 6, затем 5+. Для 9 нужны две шестёрки. Выше 9 порог не растёт. Каждый кубик можно перебросить лишь раз.')}
-      ${ability('Рывок', 'Дистанция — ход плюс 1d3″ (1d6 пополам вверх) с учётом талантов. На натуральной 1 нет бонуса к попаданию. При присоединении к бою бонуса тоже нет.')}
+      ${ability('Рывок', 'Дистанция — ход плюс 1d3″ (1d6 пополам вверх) с учётом талантов. На натуральной 1 нет бонуса к попаданию. Саксы из «Падения Рима» при рывке на борту корабля всегда получают бонус. Само присоединение к бою бонуса не даёт.')}
       ${ability('Против нескольких врагов', 'До трёх против одного. Одиночка атакует только первого и получает −1 к защите от каждого.')}
-      ${ability('Против конницы', 'Перед каждой атакой 1d6. На 1–3 цель конь, на 4–6 всадник. К попаданию при стрельбе +1, в ближнем бою −1, кроме копья.')}
+      ${ability('Против конницы', 'Перед каждой атакой 1d6. На 1–3 цель конь, на 4–6 всадник. К попаданию при стрельбе +1, в ближнем бою −1, кроме копья и его разновидностей.')}
       ${ability('Стрельба', 'В бою стрелять нельзя. С высоты более двух высот цели дальность +5″. За каждое препятствие на линии огня бросьте 1d6, на 1–3 препятствие становится целью.')}
       ${ability('Отступление', 'Только если ещё не двигались. При успехе отойдите на полный ход без бонусов. При провале и успешном рывке врага фигура уничтожена.')}
       <a href="#dice">Кубики</a> · <a href="#meleeTable">Ближний бой</a> · <a href="#shoot">Стрельба</a> · <a href="#wall">Стена щитов</a>

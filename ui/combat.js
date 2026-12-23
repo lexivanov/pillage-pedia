@@ -26,6 +26,24 @@ function defenceText(defence, interactive = true) {
 
 function weaponEffect(weapon, row) {
   const { key, mountedAxe, sabre } = weapon;
+  if (key === 'hasta')
+    return weapon.throwingHasta
+      ? 'Метание как дротик. После броска гаста остаётся у бойца. Повозка не удваивает выстрел.'
+      : 'В бою как копьё, но без поддержки. Можно метать вместо другого стрелкового оружия. Учитывается в лимите стрелков.';
+  if (key === 'kontos')
+    return 'Только при рывке верхом. Немедленный бой, −1 к защите цели, без ответной атаки. Затем смените оружие.';
+  if (key === 'angon')
+    return weapon.shieldOnly
+      ? 'Учтён щит у цели в ЧБ. Действует как дротик, повозка даёт второй выстрел.'
+      : 'Как дротик. Против ЧБ от щита базовое попадание на 4+. Повозка даёт второй выстрел.';
+  if (key === 'francisca')
+    return 'Бросок после объявления рывка до реакции противника и измерения дистанции. −1 к защите. Если цель погибла, рывок отменяется и движение закончено. Совместима с копьём.';
+  if (key === 'plumbata')
+    return 'Только в ответ на рывок противника, даже после движения. Без штрафов за выстрел в упор и дальнюю дистанцию.';
+  if (key === 'darts' && row.faction === 'oldpict')
+    return 'Один выстрел после любого движения. У пиктов нет штрафа за дальнюю дистанцию.';
+  if (key === 'composite' && row.faction === 'hun')
+    return 'Без штрафа за дальнюю дистанцию. Стрельба верхом и залповый огонь.';
   if (mountedAxe)
     return 'Верхом считается одноручным оружием. Всегда бьёт последним, щит в бою недоступен.';
   if (sabre && weapon.shieldOnly)
@@ -64,9 +82,41 @@ function weaponEffect(weapon, row) {
 const equipmentEffects = {
   armour: 'ЧБ самостоятельно, ПБ со щитом. Снижает скорость пехоты.',
   shield: 'ЧБ без доспехов, ПБ с ними. Пешком можно поднять вместо атак для +1 к защите.',
-  horse:
-    'При рывке пехота в контакте получает −1 к защите. Верхом стреляют только дротиками или из составного лука.',
+  horse: 'При рывке пехота в контакте получает −1 к защите.',
   flag: 'Носителю −1 к защите. В радиусе 6″, включая носителя, автоматический успех духа и переброс единиц на попадание в ближнем бою.',
   horn: 'Союзникам в радиусе 6″ +2″ к движению и автоматический успех духа. Сам горнист не получает прибавку к движению.',
   dogs: 'Хозяин в ББ. Пока псы на привязи, рывок возможен только на свору.',
 };
+
+function equipmentEffect(key, row, army) {
+  if (key === 'flag') {
+    const common = 'Носителю −1 к защите. В 6″, включая носителя, автоматический успех духа и ';
+    if (row.faction === 'rom') return common + 'переброс всех неудачных бросков на защиту.';
+    if (row.faction === 'vis') return common + 'переброс всех промахов в ближнем бою.';
+    if (row.faction === 'brit')
+      return (
+        equipmentEffects.flag + ' Рывок врага на романо-бритта в 6″ от штандарта короче на 2″.'
+      );
+  }
+  if (key === 'horn' && army.skills.has(romeTalentIds.cornu))
+    return (
+      equipmentEffects.horn +
+      ' Корну даёт союзникам в 6″ +1 к броску и +2″ к дистанции отступления.'
+    );
+  if (key === 'armour' && row.faction === 'oldpict' && row.unit === 'warrior')
+    return 'Две бесплатные кольчуги на вождя. С щитом дают ПБ.';
+  if (key === 'horse') {
+    const weapons = [...rangedWeapons, 'hasta'].filter(
+      (item) => item in unitProfiles(row.faction)[row.unit] && canShootMounted(row.faction, item)
+    );
+    const shooting = weapons.map((item) => equipmentName(row.faction, item)).join(', ');
+    return [
+      equipmentEffects.horse,
+      shooting && 'Стрельба верхом — ' + shooting + '.',
+      hasLasso({ ...row, gear: [...row.gear, 'horse'] }) && 'Лассо бесплатно.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+  return equipmentEffects[key];
+}

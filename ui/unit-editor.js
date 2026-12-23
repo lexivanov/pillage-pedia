@@ -1,6 +1,6 @@
 // Нативные поля сохраняют управление стрелками, пробелом и голосовым вводом.
 function equipmentFields(row, prices) {
-  const required = requiredEquipment[row.unit] || [];
+  const required = requiredGear(row.faction, row.unit);
   const groups = [
     { label: 'Обязательное снаряжение', keys: required, fixed: true },
     { label: 'Защита', keys: ['armour', 'shield'] },
@@ -22,7 +22,11 @@ function equipmentFields(row, prices) {
       const cards = available.map((key) => {
         const checked = key === empty ? !selected : row.gear.includes(key);
         const name =
-          key === 'unarmed' ? 'Без оружия дальнего боя' : equipmentName(row.faction, key);
+          key === 'unarmed'
+            ? 'hasta' in prices
+              ? 'Без отдельного оружия дальнего боя'
+              : 'Без оружия дальнего боя'
+            : equipmentName(row.faction, key);
         const field = fixed
           ? ''
           : `<input type="${radio ? 'radio' : 'checkbox'}" name="${radio ? label : key}"
@@ -48,8 +52,19 @@ function equipmentInfo(key, row, army) {
     );
     let info = `<span class="gear-values">${targets.join('')}</span>`;
     if (weapon.range) {
-      const shots = weapon.shots.map((stat) => stat.value).join(' / ');
-      info += `<b>${inches(weapon.range.value)} · ${shots} выстр.</b> ${weapon.blocked ? 'Только пешком. ' : ''}`;
+      const shots = weapon.timing
+        ? '1 выстр. · ' + weapon.timing
+        : weapon.shots.map((stat) => stat.value).join(' / ') + ' выстр.';
+      info += `<b>${inches(weapon.range.value)} · ${shots}</b> ${weapon.blocked ? 'Только пешком. ' : ''}`;
+    }
+    if (key === 'hasta') {
+      const thrown = weaponProfile(key, row, army, { throwing: true });
+      info +=
+        '<b>Бросок ' +
+        inches(thrown.range.value) +
+        ' · ' +
+        thrown.hits.map((hit) => threshold(hit.value)).join(' / ') +
+        '.</b> ';
     }
     return info + weaponEffect(weapon, row);
   }
@@ -64,7 +79,9 @@ function equipmentInfo(key, row, army) {
   if (key === 'horse')
     stats = `Ход ${inches(profile.movement.value)} · Конь ${armourName(profile.horseArmour.value)} · ${threshold(profile.horseDefence.value)}`;
   if (key === 'dogs') stats = `Псов в своре · ${army.dogs.value} · Рывок 8″`;
-  return (stats ? `<span class="gear-values">${stats}</span>` : '') + equipmentEffects[key];
+  return (
+    (stats ? `<span class="gear-values">${stats}</span>` : '') + equipmentEffect(key, row, army)
+  );
 }
 
 function refreshEquipment(modal, candidate, row) {
@@ -90,7 +107,12 @@ function refreshEquipment(modal, candidate, row) {
 function talentFields(row, chosenSkills) {
   function option(talentId) {
     const talent = talents[talentId];
-    const suffix = talentId === DOG_TRAINER_ID ? ' за свору' : '';
+    const suffix =
+      talentId === DOG_TRAINER_ID
+        ? ' за свору'
+        : talentId === romeTalentIds.magicSword
+          ? ' + оружие'
+          : '';
     return `<label class="skill">
     <input type="checkbox" aria-describedby="skillTip" data-skill="${talentId}"
       ${row.skills.includes(talentId) ? 'checked' : ''} ${chosenSkills.has(talentId) ? 'disabled' : ''}>
@@ -114,7 +136,14 @@ function talentFields(row, chosenSkills) {
 
 function editorContent(roster, row, index) {
   const prices = availablePrices(roster, row.faction, row.unit);
-  const ruleId = row.unit === 'warrior' ? 'weapons' : row.unit;
+  const ruleId =
+    row.unit === 'cat' && row.faction !== 'byz'
+      ? 'romeCat'
+      : row.unit === 'warrior'
+        ? romeFactions[row.faction]
+          ? row.faction
+          : 'weapons'
+        : row.unit;
   const chosenSkills = new Set(
     roster.rows.filter((_, position) => position !== index).flatMap((other) => other.skills)
   );
@@ -144,8 +173,11 @@ function editorHint(roster, row) {
   const double = conanDouble(roster);
   if (double && row === roster.rows.find((other) => other.unit === 'chief'))
     return `В отряд также войдёт двойник за ${unitCost(double)} зм.`;
-  const canShootMounted = row.gear.includes('darts') || row.gear.includes('composite');
-  if (row.gear.includes('horse') && hasRangedWeapon(row) && !canShootMounted)
+  if (
+    row.gear.includes('horse') &&
+    hasRangedWeapon(row) &&
+    !row.gear.some((key) => canShootMounted(row.faction, key))
+  )
     return 'Стрелять можно только после спешивания.';
   return '';
 }
@@ -173,7 +205,7 @@ function editUnit(roster, row, onSave, index = -1) {
   modal.oninput = ({ target }) => {
     if (target.dataset.gear) {
       // Сохраняем порядок снаряжения в TXT. Обязательных предметов в полях выбора нет.
-      const selected = new Set(requiredEquipment[row.unit] || []);
+      const selected = new Set(requiredGear(row.faction, row.unit));
       for (const field of modal.querySelectorAll('[data-gear]:checked')) {
         if (field.dataset.gear !== 'none') selected.add(field.dataset.gear);
       }

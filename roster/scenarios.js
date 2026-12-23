@@ -59,6 +59,19 @@ function conanDouble(roster) {
   return { ...createUnit(roster.faction, 'warrior'), gear: [...chief.gear] };
 }
 
+const saxonIdol =
+  'Деревянный идол · ПБ, 2 ОЗ. Поставьте вне обеих зон развёртывания. При уничтожении или возгорании проверьте дух саксов в конце хода.';
+
+function factionExtras(roster) {
+  return roster.faction === 'oldsax' || roster.rows.some((row) => row.faction === 'oldsax')
+    ? [saxonIdol]
+    : [];
+}
+
+function rosterExtras(roster, summary) {
+  return [...factionExtras(roster), ...scenarioExtras(roster, summary)];
+}
+
 function scenarioExtras(roster, summary) {
   const scenario = scenarioRules(roster);
   const lines = [];
@@ -101,10 +114,14 @@ function changeRosterSetting(roster, key, value) {
 // Смена основной фракции начинает набор заново, в том числе для наёмников.
 function compatibleRows(previous, next) {
   if (previous.faction !== next.faction) return [];
-  return previous.rows.filter((row) => {
+  const rows = previous.rows.filter((row) => {
     if (!allowsUnit(next, row.unit)) return false;
     if (scenarioRules(next).fields && row.skills.length) return false;
     const available = availablePrices(next, row.faction, row.unit);
     return row.gear.every((key) => key in available);
   });
+  // Сценарий может исключить вождя, который разрешал набирать союзников.
+  if (next.faction === 'rom' && !hasFederates({ ...next, rows }))
+    return rows.filter((row) => row.faction === 'rom');
+  return rows;
 }

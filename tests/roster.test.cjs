@@ -4,6 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
+  romeTalentIds,
+  romeFactions,
+  recruitmentOrigins,
+  unitCost,
   combatProfile,
   weaponProfile,
   armyEffects,
@@ -57,6 +61,7 @@ test('У всех талантов есть подсказки и все они 
     );
     const chief = createUnit(faction, 'chief');
     chief.skills = [talentId];
+    if (talentId === romeTalentIds.magicSword) chief.gear.push('hand');
     roundtrip({ ...createRoster(), faction, rows: [chief] });
   }
 });
@@ -517,4 +522,193 @@ test('Прежние TXT открываются и экспортируются 
   assert.match(text, /Одноручное оружие/);
   const old = text.replaceAll('одноруч', 'руч').replaceAll('Одноруч', 'Руч');
   assert.deepEqual(parseRoster(old), roster);
+});
+
+test('Падение Рима — семь отдельных списков, ссылки на PDF и совместимость талантов', () => {
+  assert.equal(Object.keys(romeFactions).length, 7);
+  assert.equal(Object.keys(romeTalentIds).length, 14);
+  assert.equal(talents[24].name, 'Подкуп');
+  assert.equal(talents[25].name, 'Скрамасакс');
+  assert.ok(fs.existsSync(path.join(__dirname, '../rules_source/Pillage_Padenie_Rima.pdf')));
+  for (const [id, definition] of Object.entries(romeFactions)) {
+    assert.equal(rules[id].end, 'r' + definition.page);
+    assert.ok(rules[id].body.join(' ').includes('[recruit-' + id + '|'));
+    assert.ok(availableTalents(id).includes(2));
+    assert.ok(!availableTalents('sax').some((skill) => skill >= 25));
+    for (const profile of Object.keys(definition.profiles)) {
+      const row = createUnit(id, profile);
+      assert.ok(Number.isFinite(unitCost(row)));
+    }
+  }
+  assert.ok(!availableTalents('pict').includes(romeTalentIds.cry));
+  assert.ok(availableTalents('oldpict').includes(romeTalentIds.cry));
+});
+
+function lateRoster(faction, ...rows) {
+  return { ...createRoster(), faction, rows };
+}
+function equipped(faction, unit, gear, skills = []) {
+  return { ...createUnit(faction, unit), gear, skills };
+}
+
+test('Катафракты Рима, аланов и Византии сохраняют разные комплекты', () => {
+  for (const [faction, price] of [
+    ['rom', 90],
+    ['hun', 110],
+  ]) {
+    const cat = createUnit(faction, 'cat');
+    assert.equal(unitCost(cat), price);
+    assert.deepEqual(cat.gear, ['armour', 'kontos', 'hand', 'horse']);
+    const roster = lateRoster(faction, cat);
+    const army = armyEffects(roster);
+    const mounted = combatProfile(cat, army);
+    assert.equal(mounted.horseDefence.value, 4);
+    assert.equal(mounted.melee[0].defence.target.value, 5);
+    assert.deepEqual(statValues(mounted.melee[0].enemyDefence), [7, 6, 5]);
+    assert.deepEqual(
+      combatProfile(cat, army, { dismounted: true }).melee.map((w) => w.key),
+      ['hand']
+    );
+    roundtrip(roster);
+    assert.throws(() => parseRoster(rosterText(roster).replace('Контос, ', '')), /обязательное/);
+  }
+  assert.deepEqual(createUnit('byz', 'cat').gear, ['shield', 'armour', 'spear', 'hand', 'horse']);
+});
+
+test('Гаста — одно оружие для двух фаз, снабжение работает только для дротиков и ангонов', () => {
+  const row = equipped('vis', 'warrior', ['hasta']);
+  const roster = lateRoster('vis', createUnit('vis', 'chief'), row, createUnit('vis', 'cart'));
+  const army = armyEffects(roster);
+  assert.equal(assessRoster(roster).shooters, 1);
+  const profile = combatProfile(row, army);
+  assert.deepEqual(statValues(profile.melee[0].hits), [4, 5, 5]);
+  assert.deepEqual(statValues(profile.ranged[0].shots), [1, 1, 1]);
+  assert.equal(profile.ranged[0].range.value, 6);
+  roundtrip(roster);
+  row.gear.push('bow');
+  assert.match(assessRoster(roster).errors.join(' '), /Гаста/);
+  assert.throws(() => parseRoster(rosterText(roster)));
+  row.gear = ['angon'];
+  assert.deepEqual(statValues(combatProfile(row, army).ranged[0].shots), [2, 2, 2]);
+  assert.deepEqual(statValues(combatProfile(row, army).ranged[0].hits), [4, 5, 4]);
+  assert.deepEqual(
+    statValues(combatProfile(row, army, { shieldOnly: true }).ranged[0].hits),
+    [4, 4, 4]
+  );
+  row.gear.push('spear');
+  assert.ok(assessRoster(roster).errors.length);
+});
+
+test('Особые атаки франциской и плюмбатой не дают обычных выстрелов', () => {
+  const thrower = equipped('mer', 'warrior', ['spear', 'francisca']);
+  const roster = lateRoster('mer', createUnit('mer', 'chief'), thrower);
+  const army = armyEffects(roster);
+  assert.ok(assessRoster(roster).valid);
+  roundtrip(roster);
+  const axe = combatProfile(thrower, army).ranged[0];
+  assert.equal(axe.shots, undefined);
+  assert.equal(axe.timing, 'Перед рывком');
+  assert.deepEqual(statValues(axe.enemyDefence), [7, 6, 5]);
+  const dart = weaponProfile('plumbata', createUnit('rom', 'warrior'), army);
+  assert.equal(dart.shots, undefined);
+  assert.equal(dart.noRangePenalty, true);
+  assert.deepEqual(statValues(dart.hits), [5, 6, 6]);
+});
+
+test('Римский вождь с федератами даёт одну союзную фракцию без византийского лимита', () => {
+  const chief = equipped('rom', 'chief', [], [romeTalentIds.federates]);
+  const ally = { ...createUnit('hun', 'warrior'), quantity: 3 };
+  const army = lateRoster('rom', ally, chief);
+  assert.ok(assessRoster(army).valid);
+  assert.deepEqual(recruitmentOrigins(army), ['rom', 'hun']);
+  roundtrip(army);
+  for (const rows of [
+    [ally, createUnit('rom', 'chief')],
+    [chief, ally, createUnit('mer', 'warrior')],
+    [chief, createUnit('hun', 'chief')],
+  ]) {
+    const invalid = lateRoster('rom', ...rows);
+    assert.ok(!assessRoster(invalid).valid);
+    assert.throws(() => parseRoster(rosterText(invalid)));
+  }
+});
+
+test('Саксам поздней Античности доступен отряд без вождя. Щит и волшебный меч проверяются отдельно', () => {
+  const row = equipped('oldsax', 'warrior', ['shield', 'spear']);
+  const army = lateRoster('oldsax', row);
+  assert.ok(assessRoster(army).valid);
+  assert.ok(!assessRoster(lateRoster('oldsax')).valid);
+  assert.ok(!assessRoster(lateRoster('sax', createUnit('sax', 'warrior'))).valid);
+  assert.match(rosterText(army), /По фракции: Деревянный идол/);
+  roundtrip(army);
+  roundtrip({ ...army, scenario: 5, role: 1 });
+  const chief = equipped(
+    'oldsax',
+    'chief',
+    [],
+    [romeTalentIds.magicSword, romeTalentIds.shieldBash]
+  );
+  army.rows.push(chief);
+  assert.ok(assessRoster(army).errors.length);
+  chief.gear.push('hand');
+  assert.equal(unitCost(chief), 160);
+  const stats = combatProfile(row, armyEffects(army), { marsh: true });
+  assert.deepEqual(statValues(stats.shieldBash.hits), [5, 6, 6]);
+  assert.equal(stats.melee[0].defence.target.value, 4);
+  assert.equal(stats.shootingDefence.target.value, 5);
+  roundtrip(army);
+});
+
+test('Кольчуги и клич пиктов не меняют раннесредневековый профиль', () => {
+  const chief = equipped('oldpict', 'chief', ['armour'], [romeTalentIds.cry]);
+  const row = { ...equipped('oldpict', 'warrior', ['armour']), quantity: 2 };
+  const army = lateRoster('oldpict', chief, row);
+  assert.equal(assessRoster(army).total, 120);
+  assert.equal(assessRoster(army).mailCount, 2);
+  assert.ok(assessRoster(army).valid);
+  roundtrip(army);
+  row.quantity++;
+  assert.ok(!assessRoster(army).valid);
+  const profile = combatProfile(row, armyEffects(army), { cry: true });
+  assert.equal(profile.melee[0].defence.target.value, 6);
+  assert.equal(profile.shootingDefence.target.value, 5);
+  assert.deepEqual(statValues(profile.melee[0].hits), [4, 5, 5]);
+  assert.ok(weaponProfile('darts', row, armyEffects(army)).noRangePenalty);
+  assert.ok(
+    !weaponProfile('darts', createUnit('pict', 'warrior'), armyEffects(army)).noRangePenalty
+  );
+});
+
+test('Стрельба с коня, степная подвижность и лимит пеших стрелков', () => {
+  const chief = equipped('hun', 'chief', ['horse', 'composite'], [romeTalentIds.steppe]);
+  const rider = equipped('hun', 'warrior', ['horse', 'sling']);
+  const army = lateRoster('hun', chief, rider);
+  assert.ok(assessRoster(army).valid);
+  assert.equal(assessRoster(army).maxShooters, 1);
+  const effects = armyEffects(army);
+  assert.equal(combatProfile(chief, effects).charge.value, 16);
+  assert.equal(combatProfile(chief, effects, { dismounted: true }).movement.value, 8);
+  assert.equal(combatProfile(chief, effects).ranged[0].noRangePenalty, true);
+  assert.equal(combatProfile(rider, effects).ranged[0].blocked, false);
+  assert.equal(weaponProfile('bow', equipped('rom', 'warrior', ['horse']), effects).blocked, false);
+  assert.equal(weaponProfile('bow', equipped('vis', 'warrior', ['horse']), effects).blocked, true);
+  assert.ok(!weaponProfile('composite', createUnit('mag', 'warrior'), effects).noRangePenalty);
+  roundtrip(army);
+});
+
+test('Лимиты федератов действуют только на союзников и учитывают смену сценария', () => {
+  const chief = equipped('rom', 'chief', ['horse'], [romeTalentIds.federates]);
+  const riders = { ...equipped('hun', 'warrior', ['horse']), quantity: 4 };
+  const infantry = createUnit('rom', 'warrior');
+  const army = lateRoster('rom', chief, riders, infantry);
+  assert.ok(assessRoster(army).valid);
+  assert.equal(assessRoster(army).cavalry, 5);
+  const romanRiders = { ...equipped('rom', 'warrior', ['horse']), quantity: 3 };
+  assert.ok(!assessRoster({ ...army, budget: 1000, rows: [...army.rows, romanRiders] }).valid);
+  const ally = createUnit('hun', 'warrior');
+  army.rows.push(ally);
+  const feast = { ...army, scenario: 7, role: 1 };
+  assert.deepEqual(compatibleRows(army, feast), [infantry]);
+  chief.gear = [];
+  assert.deepEqual(compatibleRows(army, feast), [chief, infantry, ally]);
 });

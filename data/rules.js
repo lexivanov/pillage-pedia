@@ -226,7 +226,7 @@ rule('huscarl', 'Хускарл', 79, 'axe sax', pageLines(79, 1, 11));
 rule('healer', 'Лекарь', 79, 'health hit', pageLines(79, 12));
 rule('cart', 'Повозка снабжения', 80, 'shootingMove army', pageLines(80, 1));
 rule('bek', 'Бёк', 'e4', 'mag horseBow', pageLines('e4', 18));
-rule('cat', 'Катафракт', 'e6', 'byz horseFight', pageLines('e6', 14));
+rule('cat', 'Катафракт Византии', 'e6', 'byz horseFight', pageLines('e6', 14));
 
 section('gear', 'Особое снаряжение', 'flag');
 rule('flag', 'Знамя', 81, 'horn morale dice', pageLines(81, 0, 10));
@@ -264,12 +264,12 @@ rule('talents', 'Выбор талантов', 92, 'chief army', [
 ]);
 for (const faction of talentFactions) {
   const ids = talentGroups(faction)[0].ids;
-  const source = talents[ids[0]].page;
+  const source = romeFactions[faction] ? 'r' + (factions[faction].page - 1) : talents[ids[0]].page;
   rule(
     talentArticleId(faction),
     factions[faction].name,
     typeof source === 'number' ? source : source.replace('t', 'e'),
-    faction + ' commonTalents chief',
+    faction + ' commonTalents chief' + (romeFactions[faction] ? ' romeTalents' : ''),
     ids.flatMap((index) => talents[index].body)
   );
 }
@@ -297,6 +297,19 @@ const traits = {
   byz: 'Византийцы могут набирать до половины армии из других фракций. Их вождь всегда византиец.',
 };
 for (const [id, definition] of Object.entries(factions)) {
+  if (romeFactions[id]) {
+    const { name, page, trait, history, rules: special, links } = definition;
+    traits[id] = trait;
+    rule(
+      id,
+      name,
+      'r' + (page - 1),
+      'romeIntro ' + talentArticleId(id) + ' ' + links,
+      [trait, history, ...special, '[recruit-' + id + '|Собрать отряд этой фракции]'],
+      'r' + page
+    );
+    continue;
+  }
   const isEastern = definition.page < 10,
     sourcePage = isEastern ? 'e' + (definition.page - 1) : definition.page;
   const text = isEastern ? [...pages[sourcePage], ...pages['t' + (definition.page - 1)]] : [];

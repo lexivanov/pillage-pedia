@@ -13,7 +13,7 @@ const unitTips = {
   warrior: '1 здоровье · 1 атака',
   berserk: '2 здоровья · отменяет защиту цели',
   huscarl: 'Датский топор, меч и доспехи',
-  cart: 'Даёт второй бросок дротика',
+  cart: 'Второй выстрел дротиком или ангоном',
   healer: 'Отменяет ранение на 5+',
   cat: 'Тяжёлый всадник · конь в ПБ',
   bek: 'Меняет оружие во время схватки',
@@ -57,6 +57,27 @@ function unitName(row, faction) {
   return units[row.unit] + (row.faction === faction ? '' : ' · ' + factionNames[row.faction]);
 }
 
+function renderFactionOptions(choices, selected) {
+  const medieval = {};
+  const ancient = {};
+  for (const [key, name] of Object.entries(choices)) {
+    if (key === 'free') continue;
+    if (romeFactions[key]) ancient[key] = name;
+    else medieval[key] = key === 'pict' ? 'Пикты (основная книга)' : name;
+  }
+
+  function group(label, options) {
+    if (!Object.keys(options).length) return '';
+    return `<optgroup label="${label}">${renderOptions(options, selected)}</optgroup>`;
+  }
+
+  return (
+    group('Раннее Средневековье', medieval) +
+    group('Поздняя Античность · Падение Рима (III–VII вв.)', ancient) +
+    (choices.free ? renderOptions({ free: choices.free }, selected) : '')
+  );
+}
+
 function renderRosterFields(roster) {
   const factionsForSide = factionOptions(roster);
   const role =
@@ -69,7 +90,7 @@ function renderRosterFields(roster) {
    ${role}
    <label class="faction-field">Фракция
     <select id="faction" ${Object.keys(factionsForSide).length === 1 ? 'disabled' : ''}>
-     ${renderOptions(factionsForSide, roster.faction)}
+     ${renderFactionOptions(factionsForSide, roster.faction)}
     </select>
    </label>
    <label class="budget-field">Бюджет, зм
@@ -90,13 +111,12 @@ function renderUnitCard(roster, origin, unit) {
 }
 
 function renderCatalog(roster, origin) {
-  const faction = factionProfileKey(roster.faction);
-  const mercenaries = Object.fromEntries(
-    Object.entries(factionNames).filter(([key]) => key !== 'free')
-  );
+  const faction = factionProfileKey(origin);
+  const origins = recruitmentOrigins(roster);
+  const choices = Object.fromEntries(origins.map((id) => [id, factionNames[id]]));
   const originSelector =
-    roster.faction === 'byz'
-      ? `<label>Откуда нанять<select id="origin">${renderOptions(mercenaries, origin)}</select></label>`
+    origins.length > 1
+      ? `<label>Откуда нанять<select id="origin">${renderFactionOptions(choices, origin)}</select></label>`
       : '';
   const cards = Object.keys(units)
     .filter(
@@ -110,6 +130,7 @@ function renderCatalog(roster, origin) {
    <div class="title"><h2>Выбор бойцов</h2><span class="line"></span></div>
    <div class="small">${traits[faction]} <a href="#${faction}">О фракции</a></div>
    ${originSelector}
+   ${hasFederates(roster) ? '<p class="small">Федераты могут быть из одной фракции. Чтобы сменить союзника, уберите его бойцов из состава.</p>' : ''}
    ${cards.join('')}
    <p class="small">Цены включают обязательное снаряжение. Выберите бойца, чтобы настроить экипировку.</p>
  </div>`;
@@ -179,6 +200,8 @@ function renderSummary(roster, summary) {
   <span>Бойцы <b>${fighters}</b></span>
   <span>Стрелки <b>${shooters} / ${maxShooters}</b></span>
   <span>Конница <b>${cavalry} / ${maxCavalry}</b></span>
+  ${roster.faction === 'oldpict' || summary.mailCount ? `<span>Кольчуги <b>${summary.mailCount} / ${summary.chiefs * 2}</b></span>` : ''}
+  ${hasFederates(roster) ? `<span>Федераты <b>${mercenaries}</b></span>` : ''}
   ${roster.faction === 'byz' ? `<span>Наёмники <b>${mercenaries} / ${Math.floor(fighters / 2)}</b></span>` : ''}
  </div>`;
 }
@@ -195,12 +218,16 @@ function renderRosterPreview(roster, summary, canUndo) {
   const entries = roster.rows.map((row, index) =>
     renderRosterEntry(row, index, roster.faction, summary.handlers)
   );
-  const empty = `<div class="empty">${icon('shield')}<h3>Отряд пока пуст</h3>Выберите вождя и настройте его снаряжение.</div>`;
+  const firstStep =
+    roster.faction === 'oldsax'
+      ? 'Выберите бойцов. Вождь для саксов необязателен.'
+      : 'Выберите вождя и настройте его снаряжение.';
+  const empty = `<div class="empty">${icon('shield')}<h3>Отряд пока пуст</h3>${firstStep}</div>`;
   const priests = priestCount(roster)
     ? `<div class="entry"><b>3 × Священник · 0 зм</b>
   <div class="small">По сценарию · ББ, импровизированное оружие</div></div>`
     : '';
-  const extras = scenarioExtras(roster, summary).map(
+  const extras = rosterExtras(roster, summary).map(
     (line) => `<div class="entry small">${line}</div>`
   );
   return `<div class="between">
@@ -232,7 +259,7 @@ function clipboardRoster(roster) {
     scenarios[roster.scenario] + side,
     ...entries,
     priestCount(roster) ? '3 × Священник · 0 зм' : '',
-    ...scenarioExtras(roster, summary),
+    ...rosterExtras(roster, summary),
     ...summary.errors,
     ...summary.warnings,
   ]

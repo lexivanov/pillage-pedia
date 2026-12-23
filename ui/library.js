@@ -4,6 +4,19 @@ function rosterDetails(roster) {
   return { faction, mission: scenarios[roster.scenario] + side };
 }
 
+function rosterBadge(faction) {
+  let emblem = 'viking';
+  let label = 'Раннее Средневековье';
+  if (romeFactions[faction]) {
+    emblem = 'aquila';
+    label = 'Поздняя Античность · Падение Рима';
+  } else if (faction === 'free') {
+    emblem = 'shield';
+    label = 'Универсальный список без привязки к эпохе';
+  }
+  return `<span class="roster-badge" role="img" aria-label="${label}" title="${label}">${icon(emblem)}</span>`;
+}
+
 function rosterCard(roster) {
   const { id, name, budget } = roster;
   const { faction, mission } = rosterDetails(roster);
@@ -11,7 +24,7 @@ function rosterCard(roster) {
   return `<article class="paper roster-card">
   <a class="roster-link" href="#roster-${id}">
     <div class="row">
-      <span class="roster-badge">${icon('shield')}</span>
+      ${rosterBadge(roster.faction)}
       <div><h3>${escapeHtml(name)}</h3><span class="small">${faction}</span></div>
       ${icon('right')}
     </div>

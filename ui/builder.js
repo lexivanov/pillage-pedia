@@ -75,10 +75,22 @@ function createBuilder(store) {
   }
 
   function replaceRows(rows) {
+    if (
+      hasFederates(roster) &&
+      rows.some((row) => row.faction !== 'rom') &&
+      !hasFederates({ ...roster, rows })
+    ) {
+      notify('Сначала уберите федератов из отряда.');
+      return false;
+    }
     const previousRows = roster.rows;
     if (!commit({ ...roster, rows })) return false;
     removedCount = 0;
     undo = () => ({ ...roster, rows: previousRows });
+    if (roster.faction === 'rom') {
+      if (!recruitmentOrigins(roster).includes(origin)) origin = roster.faction;
+      selectElement('#catalog').outerHTML = renderCatalog(roster, origin);
+    }
     renderPreview();
     return true;
   }

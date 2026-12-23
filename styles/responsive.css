@@ -174,7 +174,7 @@
   .actions {
     gap: 0;
   }
-  .source {
+  .rule-header .source {
     order: 3;
     margin-right: 65%;
     font-size: 12px;

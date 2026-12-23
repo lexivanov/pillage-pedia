@@ -9,7 +9,7 @@ const scripts = Array.from(
 );
 const expose = `
   return {
-    combatProfile, weaponProfile, armyEffects, pages,
+    romeTalentIds, romeFactions, recruitmentOrigins, unitCost, combatProfile, weaponProfile, armyEffects, pages,
     createRosterStore, compatibleRows, talents, talentEffects, factionNames, createUnit, createRoster,
     rosterText, parseRoster, availableTalents, unitProfiles, talentGroups,
     rules, sections, compendium, scenarioBook, scenarios, factionOptions, changeRosterSetting,

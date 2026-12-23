@@ -78,9 +78,20 @@
   background: var(--wash);
 }
 .roster-badge .icon {
+  width: 30px;
+  height: 30px;
+  color: var(--teal);
+}
+.roster-badge:has(.i-aquila) {
+  background: #c69c4e21;
+}
+.roster-badge .i-aquila {
+  color: var(--accent);
+}
+.roster-badge .i-shield {
   width: 25px;
   height: 25px;
-  color: var(--teal);
+  color: var(--muted);
 }
 .roster-figures {
   margin-top: auto;

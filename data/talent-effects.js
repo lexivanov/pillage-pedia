@@ -39,3 +39,5 @@ const talentEffects = {
   Подкуп:
     'После расстановки выберите обычного вражеского воина без особого снаряжения. На 4+ он переходит к вам. Поставьте его в своей зоне развёртывания.',
 };
+
+for (const talent of romeTalents) talentEffects[talent.name] = talent.effect;

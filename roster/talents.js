@@ -24,6 +24,20 @@ const factionTalents = {
   mag: [23],
   byz: [24],
 };
+const romeTalentIds = {};
+for (const { key, name, cost, page, factions: origins, effect } of romeTalents) {
+  const id = talents.length;
+  romeTalentIds[key] = id;
+  const scope = origins.map((origin) => factions[origin].name).join(', ');
+  talents.push({
+    name,
+    cost,
+    scope,
+    page: 'r' + page,
+    body: ['#' + name + ' – ' + cost + ' зм – ' + scope, effect],
+  });
+  for (const origin of origins) (factionTalents[origin] ??= []).push(id);
+}
 const PROVOCATIONS_ID = 6;
 const isCommonTalent = (talentId) => talents[talentId].scope.startsWith('Все фракции');
 

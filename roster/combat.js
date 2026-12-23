@@ -9,6 +9,11 @@ const weaponTable = {
   spear: { hits: [4, 5, 5] },
   hand: { hits: [3, 4, 4] },
   axe: { hits: [2, 3, 3], piercing: true },
+  hasta: { hits: [4, 5, 5] },
+  kontos: { hits: [3, 4, 4], piercing: true },
+  angon: { hits: [4, 5, 4], range: 6, shots: [1, 1, 1] },
+  francisca: { hits: [4, 5, 5], range: 6, piercing: true, timing: 'Перед рывком' },
+  plumbata: { hits: [5, 6, 6], range: 8, timing: 'В упор' },
   sling: { hits: [6, 6, 6], range: 15, shots: [2, 1, 1] },
   darts: { hits: [4, 5, 5], range: 6, shots: [1, 1, 1] },
   bow: { hits: [4, 5, 5], range: 20, shots: [2, 1, 0] },
@@ -41,6 +46,8 @@ function armyEffects(roster) {
   const skills = new Set(roster.rows.flatMap((row) => row.skills));
   return {
     skills,
+    cornu: skills.has(romeTalentIds.cornu) && roster.rows.some((row) => row.gear.includes('horn')),
+    merovingianChief: roster.rows.some((row) => row.faction === 'mer' && row.unit === 'chief'),
     cart: roster.rows.some((row) => row.unit === 'cart'),
     initiative: combatStat(0, skills.has(18) && talentModifier(18, 1)),
     wallSize: combatStat(5, skills.has(16) && talentModifier(16, -1)),
@@ -51,7 +58,8 @@ function armyEffects(roster) {
 
 function weaponProfile(key, row, army, options = {}) {
   const mounted = row.gear.includes('horse') && !options.dismounted;
-  const weapon = weaponTable[key];
+  const throwingHasta = key === 'hasta' && options.throwing;
+  const weapon = throwingHasta ? weaponTable.darts : weaponTable[key];
   const mountedAxe = key === 'axe' && mounted;
   const sabre = key === 'hand' && row.faction === 'mag';
   const hits = weapon.hits.map((base, index) =>
@@ -61,7 +69,14 @@ function weaponProfile(key, row, army, options = {}) {
       sabre &&
         (index === 2 || (index === 1 && !options.shieldOnly)) &&
         modifier('Сабля против доспехов', 1),
-      options.cavalry && key !== 'spear' && modifier('Цель верхом', weapon.range ? -1 : 1),
+      key === 'angon' && options.shieldOnly && index === 1 && modifier('Ангон против щита', -1),
+      options.cry &&
+        army.skills.has(romeTalentIds.cry) &&
+        !weapon.range &&
+        talentModifier(romeTalentIds.cry, -1),
+      options.cavalry &&
+        (weapon.range || !['spear', 'hasta', 'kontos'].includes(key)) &&
+        modifier('Цель верхом', weapon.range ? -1 : 1),
       options.vikings && row.skills.includes(17) && talentModifier(17, -1),
       options.support && !weapon.range && modifier('Вражеская поддержка копьём', 1)
     )
@@ -80,18 +95,29 @@ function weaponProfile(key, row, army, options = {}) {
     mountedAxe,
     enemyDefence,
     shieldOnly: options.shieldOnly,
-    name: key === 'bare' ? 'Голые руки' : equipmentName(row.faction, key),
+    name: throwingHasta
+      ? 'Гаста · бросок'
+      : key === 'bare'
+        ? 'Голые руки'
+        : equipmentName(row.faction, key),
   };
   if (!weapon.range) return result;
-  const supplied = key === 'darts' && army.cart;
+  const supplied = ['darts', 'angon'].includes(key) && army.cart;
+  const noRangePenalty =
+    key === 'plumbata' ||
+    (row.faction === 'hun' && key === 'composite') ||
+    (row.faction === 'oldpict' && key === 'darts');
   return {
     ...result,
     range: combatStat(weapon.range, army.skills.has(7) && talentModifier(7, 2)),
-    shots: weapon.shots.map((base) =>
+    throwingHasta,
+    timing: weapon.timing,
+    noRangePenalty,
+    shots: weapon.shots?.map((base) =>
       combatStat(base, supplied && modifier('Активная повозка снабжения', 1))
     ),
     supplied,
-    blocked: mounted && !['darts', 'composite'].includes(key),
+    blocked: mounted && !canShootMounted(row.faction, key),
   };
 }
 
@@ -126,7 +152,8 @@ function combatProfile(row, army, options = {}) {
   const movement = combatStat(
     distances[0],
     armourMovementModifier(row, distances),
-    hungarianFoot && modifier('Пеший мадьяр', -1)
+    hungarianFoot && modifier('Пеший мадьяр', -1),
+    mounted && skills.has(romeTalentIds.steppe) && talentModifier(romeTalentIds.steppe, 2)
   );
   const charge = combatStat(
     movement.base,
@@ -143,8 +170,20 @@ function combatProfile(row, army, options = {}) {
     has('pair') && modifier(equipment.pair, 1),
     mushrooms && modifier('Галлюциногенные грибы', 1)
   );
-  const morale = chief || mushrooms || has('flag') ? null : rollTarget(2, footPenalty);
-  const retreat = rollTarget(4, skills.has(retreatTalent) && talentModifier(retreatTalent, -1));
+  const aura = row.faction === 'mer' && army.merovingianChief && !options.woundedChief;
+  const morale =
+    chief || mushrooms || has('flag') || aura
+      ? null
+      : rollTarget(
+          2,
+          footPenalty,
+          row.faction === 'rom' && options.unpaid && modifier('Невыплаченное жалование', 1)
+        );
+  const retreat = rollTarget(
+    4,
+    skills.has(retreatTalent) && talentModifier(retreatTalent, -1),
+    army.cornu && options.cornu && talentModifier(romeTalentIds.cornu, -1)
+  );
   const fire = [6, 4].map((base) => rollTarget(base, skills.has(21) && talentModifier(21, -1)));
   const horseArmour = combatStat(
     0,
@@ -161,12 +200,16 @@ function combatProfile(row, army, options = {}) {
       6 - level,
       ...['flag', 'pike', 'pair'].filter(has).map((key) => modifier(equipment[key], 1)),
       melee && footPenalty,
+      melee && row.faction === 'oldsax' && options.marsh && modifier('Дети болот', -1),
+      melee && options.cry && skills.has(romeTalentIds.cry) && talentModifier(romeTalentIds.cry, 1),
       melee && options.outnumbered && modifier('Против нескольких врагов', 1),
       raised && modifier('Поднятый щит', -1)
     );
     return { level, target };
   }
-  const weapons = row.gear.filter((key) => meleeWeapons.includes(key));
+  const weapons = row.gear.filter(
+    (key) => meleeWeapons.includes(key) && (key !== 'kontos' || mounted)
+  );
   if (!weapons.length) weapons.push(row.unit === 'merchant' ? 'bare' : 'knife');
   const melee = weapons.map((key) => ({
     ...weaponProfile(key, row, army, options),
@@ -175,9 +218,15 @@ function combatProfile(row, army, options = {}) {
   const ranged = row.gear
     .filter((key) => rangedWeapons.includes(key))
     .map((key) => weaponProfile(key, row, army, options));
+  if (has('hasta')) ranged.push(weaponProfile('hasta', row, army, { ...options, throwing: true }));
   return {
     mounted,
     mushrooms,
+    equites: mounted && row.faction === 'brit' && skills.has(romeTalentIds.equites),
+    shieldBash:
+      has('shield') && skills.has(romeTalentIds.shieldBash)
+        ? weaponProfile('knife', row, army, options)
+        : null,
     obstacle: rollTarget(4, skills.has(3) && talentModifier(3, -1)),
     health,
     attacks,
